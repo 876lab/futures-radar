@@ -866,6 +866,7 @@ body::before{background:var(--glass);-webkit-backdrop-filter:blur(16px);backdrop
           <div class="card book srl" id="srBox" hidden></div>
           <div class="card book" id="boxBox" hidden></div>
           <div class="card book" id="fvgBox" hidden></div>
+          <div class="card book" id="liqBox" hidden></div>
           <div class="card book fib" id="fibBox" hidden></div>
           <div class="card book" id="bookBox" hidden></div>
           <div class="card mnews" id="mktNews"></div>
@@ -1066,6 +1067,7 @@ if(typeof state.ind.fib!=='boolean')state.ind.fib=true;   // Fibonacci levels (a
 if(typeof state.ind.sr!=='boolean')state.ind.sr=true;
 if(typeof state.ind.box!=='boolean')state.ind.box=true;
 if(typeof state.ind.fvg!=='boolean')state.ind.fvg=true;   // fair value gaps (added 20 Nov 2026) start switched on   // trading box (added 15 Nov 2026) starts switched on
+if(typeof state.ind.liq!=='boolean')state.ind.liq=true;   // estimated liquidation levels (added 4 Dec 2026) start switched on
 if(typeof state.ind.w200!=='boolean')state.ind.w200=true;
 if(typeof state.ind.div!=='boolean')state.ind.div=true;
 if(typeof state.ind.hunt!=='boolean')state.ind.hunt=true;
@@ -2412,6 +2414,35 @@ function fvgZones(cs,atr,o){
   const bull=out.filter(z=>z.dir>0).sort((x,y)=>dist(x)-dist(y)||y.i-x.i).slice(0,max),bear=out.filter(z=>z.dir<0).sort((x,y)=>dist(x)-dist(y)||y.i-x.i).slice(0,max);
   return{price,bull,bear,count:out.length};
 }
+/* Estimated liquidation levels (owner request 13 Nov 2026; information only, never part of the chart reading). A model,
+   not real orders. oi: hourly open interest [{t: seconds, usd}]; cs: hourly candles of the market on screen, oldest first.
+   Every hour open interest rose, the new positions are assumed to open at that candle's close, half long and half short,
+   spread over the leverage tiers; a long is liquidated near entry×(1−1/lev+mm), a short near entry×(1+1/lev−mm)
+   (mm = maintenance margin rate). When open interest falls, every open estimate shrinks by the same share. A level is
+   removed once price trades through it afterwards. Amounts are summed into bins binPct wide within ±span of price. */
+const LIQ_TIERS=[[10,0.35],[25,0.3],[50,0.2],[100,0.15]];
+function liqEstimate(oi,cs,o){
+  o=o||{};const mm=o.mm!=null?o.mm:0.005,bp=o.binPct||0.005,span=o.span||0.15,n=Array.isArray(cs)?cs.length:0;
+  if(!Array.isArray(oi)||n<3)return null;
+  const pts=oi.filter(x=>x&&isFinite(x.t)&&isFinite(x.usd)&&x.usd>0).sort((a,b)=>a.t-b.t);if(pts.length<3)return null;
+  const at=t=>{let lo=0,hi=n-1,r=-1;while(lo<=hi){const m=(lo+hi)>>1;if(cs[m].time<=t){r=m;lo=m+1}else hi=m-1}return r};   // last candle opened by t
+  const sLo=new Array(n+1).fill(Infinity),sHi=new Array(n+1).fill(-Infinity);
+  for(let i=n-1;i>=0;i--){sLo[i]=Math.min(sLo[i+1],cs[i].low);sHi[i]=Math.max(sHi[i+1],cs[i].high)}
+  let lv=[];
+  for(let k=1;k<pts.length;k++){const i=at(pts[k].t);if(i<0)continue;const d=pts[k].usd-pts[k-1].usd;
+    if(d<0){const keep=pts[k].usd/pts[k-1].usd;lv.forEach(x=>{x.usd*=keep});continue}
+    const e=cs[i].close;if(!(d>0)||!(e>0))continue;
+    for(const [L,w] of LIQ_TIERS){lv.push({p:e*(1-1/L+mm),usd:d/2*w,side:1,i});lv.push({p:e*(1+1/L-mm),usd:d/2*w,side:-1,i})}}
+  const price=cs[n-1].close;if(!(price>0))return null;
+  lv=lv.filter(x=>x.side>0?!(sLo[x.i+1]<=x.p):!(sHi[x.i+1]>=x.p));   // price has traded through it since: those positions are gone
+  const bins=new Map();
+  for(const x of lv){const r=x.p/price-1;if(Math.abs(r)>span||!(x.usd>0))continue;const b=Math.floor(r/bp);
+    const z=bins.get(b)||{lo:price*(1+b*bp),hi:price*(1+(b+1)*bp),usd:0,side:x.side};z.usd+=x.usd;bins.set(b,z)}
+  const all=[...bins.values()].sort((a,b)=>b.lo-a.lo),max=all.reduce((m,z)=>Math.max(m,z.usd),0);if(!(max>0))return null;
+  const top=arr=>arr.slice().sort((a,b)=>b.usd-a.usd).slice(0,2);
+  all.forEach(z=>{z.dist=(z.side>0?z.hi:z.lo)/price-1});
+  return{price,bins:all,max,above:top(all.filter(z=>z.side<0)),below:top(all.filter(z=>z.side>0)),total:all.reduce((s,z)=>s+z.usd,0),from:pts[0].t,to:pts[pts.length-1].t};
+}
 /* B/S alerts for starred markets (owner request, 15 Nov 2026). stFlips: Supertrend flips (the chart's B/S marks) on fully
    closed candles after time 'after' (seconds). Events kept on the device: k market, tf, dir 1 = B / −1 = S, t flip candle start,
    p close then, at detected (ms), away = found after more candles had closed, seen. */
@@ -3744,7 +3775,9 @@ function ensureCharts(){
   // fair value gaps: up to 3 green and 3 red shaded zones (baseline series filled down to each gap's low edge)
   const up0=css('--up'),dn0=css('--down'),fv=[];
   try{for(let k=0;k<6;k++){const col=k<3?up0:dn0;fv.push(main.addBaselineSeries({baseValue:{type:'price',price:0},topLineColor:hexA(col,.55),topFillColor1:hexA(col,.16),topFillColor2:hexA(col,.16),bottomLineColor:'rgba(0,0,0,0)',bottomFillColor1:'rgba(0,0,0,0)',bottomFillColor2:'rgba(0,0,0,0)',lineWidth:1,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false}))}}catch(e){recordErr('gap series',e)}
-  const c={main,rs,md,boxF,boxT,boxB,fv,
+  // estimated liquidation levels: up to 8 amber bands, brighter = more positions estimated there (set per band in drawLiq)
+  const lq=[];try{const ac=css('--accent');for(let k=0;k<8;k++)lq.push(main.addBaselineSeries({baseValue:{type:'price',price:0},topLineColor:'rgba(0,0,0,0)',topFillColor1:hexA(ac,.2),topFillColor2:hexA(ac,.2),bottomLineColor:'rgba(0,0,0,0)',bottomFillColor1:'rgba(0,0,0,0)',bottomFillColor2:'rgba(0,0,0,0)',lineWidth:1,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false,autoscaleInfoProvider:()=>null}))}catch(e){recordErr('liquidation series',e)}
+  const c={main,rs,md,boxF,boxT,boxB,fv,lq,
     bbU:line(main,bbc,1),bbL:line(main,bbc,1),bbM:line(main,css('--up'),1,{lineStyle:0}),
     w200:line(main,css('--c3'),3,{lineStyle:2,autoscaleInfoProvider:()=>null}),e200:line(main,css('--c3'),2),e50:line(main,css('--c2'),2),e20:line(main,css('--c1'),2),stU:line(main,up,2),stD:line(main,dn,2),plines:[],flines:[]};
   c.candle=main.addCandlestickSeries({upColor:up,downColor:dn,borderUpColor:up,borderDownColor:dn,wickUpColor:up,wickDownColor:dn});
@@ -3855,6 +3888,7 @@ function draw(keep){
   try{if(ch.fv&&ch.fv.length){const F=current.fvg,slots=[...(F?F.bull:[]),null,null,null].slice(0,3).concat([...(F?F.bear:[]),null,null,null].slice(0,3));
     slots.forEach((z,k)=>{const s=ch.fv[k];s.applyOptions({priceFormat:pf});if(!z){s.setData([]);return}s.applyOptions({baseValue:{type:'price',price:z.lo}});s.setData(T.slice(z.i-1).map(t=>({time:t,value:z.hi})))})}}
   catch(e){recordErr('gaps on chart',e)}
+  drawLiq();
   (ch.blines||[]).forEach(pl=>{try{ch.candle.removePriceLine(pl)}catch(e){}});ch.blines=[];
   try{const B=current.box,m=B&&B.mm;if(m&&state.ind.box){const br=css('--brand');
     [[m.t1,'Box 1×',.9],[m.t2,'Box 2×',.6]].forEach(([p,t,a])=>{if(p>0)ch.blines.push(ch.candle.createPriceLine({price:p,color:hexA(br,a),lineWidth:2,lineStyle:2,axisLabelVisible:true,title:t}))})}}
@@ -3875,6 +3909,7 @@ function applyToggles(){
   charts.w200.applyOptions({visible:!!i.w200});
   const bx=!!(i.box&&current&&current.box&&charts.boxF);[charts.boxF,charts.boxT,charts.boxB].forEach(s=>{if(s)s.applyOptions({visible:bx})});$('#cMain').dataset.box=bx?1:0;
   const fz=current&&current.fvg?current.fvg.bull.length+current.fvg.bear.length:0,fon=!!(i.fvg&&fz&&charts.fv&&charts.fv.length);(charts.fv||[]).forEach(s=>s.applyOptions({visible:fon}));$('#cMain').dataset.fvg=fon?fz:0;
+  const lon=!!(i.liq&&charts.lq&&charts.lq.length&&current&&current.liqN);(charts.lq||[]).forEach(s=>s.applyOptions({visible:lon}));$('#cMain').dataset.liq=lon?current.liqN:0;
   const mk=(i.marks&&current&&current.marks?current.marks:[]).concat(current&&current.simMarks?current.simMarks:[],i.div&&current&&current.divMarks?current.divMarks:[],i.hunt&&current&&current.huntMarks?current.huntMarks:[],i.wave&&current&&current.waveMarks?current.waveMarks:[]).sort((a,b)=>a.time-b.time);
   if(current){current.allMarks=mk;current.marksSrc=null;applyMarks();tidySoon()}else charts.candle.setMarkers(mk);
 }
@@ -3899,7 +3934,7 @@ function renderLegend(idx){
   }else{$('#rsiLegend').innerHTML='<span>RSI 6 / 12 / 24</span>';$('#macdLegend').innerHTML='<span>MACD(12,26,9)</span>'}
 }
 function renderToggles(){
-  const T=[['bb','Bollinger','--bb'],['st','Supertrend','--up'],['marks','B/S marks','--accent'],['sr','Support/Resistance','--up'],['box','Box','--brand'],['fvg','Fair value gaps','--c4'],['w200','200W EMA','--c3'],['div','RSI divergence','--c3'],['hunt','Stop-hunts','--accent'],['wave','Wave signals (1D/1W)','--c2'],['fib','Fibonacci','--c4'],['ema','EMA 20/50/200','--c2'],['vol','Volume','--muted']];
+  const T=[['bb','Bollinger','--bb'],['st','Supertrend','--up'],['marks','B/S marks','--accent'],['sr','Support/Resistance','--up'],['box','Box','--brand'],['fvg','Fair value gaps','--c4'],['liq','Liquidation levels','--accent'],['w200','200W EMA','--c3'],['div','RSI divergence','--c3'],['hunt','Stop-hunts','--accent'],['wave','Wave signals (1D/1W)','--c2'],['fib','Fibonacci','--c4'],['ema','EMA 20/50/200','--c2'],['vol','Volume','--muted']];
   $('#toggles').innerHTML=T.map(([k,l,c])=>`<button class="chip" data-ind="${k}" aria-pressed="${!!state.ind[k]}"><i style="background:var(${c})"></i>${l}</button>`).join('');
 }
 
@@ -4012,7 +4047,7 @@ async function openGroup(key,quiet,cid){
     try{const cs=await getCandles(p,tf);if(tok!==loadToken)return;const an=analyze(cs);
       if(!an){current=null;msg.textContent=cs.length<2?'No price history for this market on '+TF_LABEL[tf]+' candles.':`Only ${plural(cs.length,TF_LABEL[tf]+' candle')} of history so far; the chart needs at least 35. A shorter candle size will work.`;$('#sigCard').innerHTML='';$('#signals').innerHTML='';$('#fibBox').hidden=true;$('#srBox').hidden=true;$('#divBox').hidden=true;$('#huntBox').hidden=true;return}
       current={p,cs,an,rc:null,han:null,big:tf};msg.hidden=true;
-      renderBigSignal(an,tf);renderTrendDetails(an);loadMTF(p,g,tok);loadBook(p,tok);loadW200(p,tok);loadYear(p,tok);
+      renderBigSignal(an,tf);renderTrendDetails(an);loadMTF(p,g,tok);loadBook(p,tok);loadW200(p,tok);loadYear(p,tok);loadLiq(p,g,tok);
       requestAnimationFrame(()=>{try{draw();startChartFeed(p,tf)}catch(e){recordErr('chart',e);msg.hidden=false;msg.textContent='The chart hit a snag. Tap a candle size to try again.'}});
     }catch(e){if(tok!==loadToken)return;msg.hidden=false;msg.textContent=`Couldn't load ${TF_LABEL[tf]} candles from ${EX[p.ex].name}. Tap a candle size to try again.`;$('#sigCard').innerHTML=''}
     return}
@@ -4022,7 +4057,7 @@ async function openGroup(key,quiet,cid){
     current={p,cs:r.cs,an:r.an,rc:r.rc,han:r.han};
     if(p.id===g.primary.id)state.trend.set(p.id+'|'+state.tf,{score:r.an.score,rec:r.rc.rec,conf:r.rc.conf,dir:r.rc.dir});
     msg.hidden=true;
-    renderSignal(r.rc);renderTrendDetails(r.an);loadMTF(p,g,tok);loadBook(p,tok);loadW200(p,tok);loadYear(p,tok);
+    renderSignal(r.rc);renderTrendDetails(r.an);loadMTF(p,g,tok);loadBook(p,tok);loadW200(p,tok);loadYear(p,tok);loadLiq(p,g,tok);
     requestAnimationFrame(()=>{try{draw();updateRow(g.key);startChartFeed(p,state.tf)}catch(e){recordErr('chart',e);msg.hidden=false;msg.textContent='The chart hit a snag. Tap a candle size to try again.'}});
   }catch(e){if(tok!==loadToken)return;msg.hidden=false;
     const net=e&&(e.name==='AbortError'||/HTTP|fetch|network|load failed|No data|No candles/i.test(String(e.message||e)));
@@ -4293,6 +4328,48 @@ async function loadYear(p,tok){
 function renderYear(){
   const el=$('#yrBox');if(!el)return;let Y=null;try{if(current&&yrData&&yrData.id===current.p.id)Y=yearRange(yrData.cs,current.p.unitPrice,Math.floor(NOW()/1000))}catch(e){recordErr('52-week range',e)}
   el.hidden=!Y;el.innerHTML=Y?yearHTML(Y):'';
+}
+// estimated liquidation levels: hourly open interest from Binance (openInterestHist, last 30 days) or Gate (contract_stats),
+// whichever of the market's exchanges has it, laid over the hourly candles of the market on screen. Information only.
+let liqData=null;
+async function fetchOI(p,g){
+  const ms=[p].concat(g&&g.members?g.members:[]).filter(m=>m&&m.kind!=='dated'&&(m.demo||m.ex==='binance'||m.ex==='gate'));
+  const m=ms.find(x=>x===p)||ms.find(x=>x.ex==='binance')||ms[0];if(!m)return null;
+  if(m.demo){const cs=await getHistory(m,'1h',500);let v=4e7;return{src:'sample data',pts:cs.map((k,i)=>{v=Math.max(1e6,v+3e5*Math.sin(i*0.7)+2e5*Math.cos(i*0.23)+6e4);return{t:k.time+3600,usd:v}})}}
+  if(m.ex==='binance'){const r=await getJSON(`https://fapi.binance.com/futures/data/openInterestHist?symbol=${encodeURIComponent(m.sym)}&period=1h&limit=500`,15000);
+    return{src:'Binance',pts:(Array.isArray(r)?r:[]).map(x=>({t:Math.floor(+(x&&x.timestamp)/1000),usd:+(x&&x.sumOpenInterestValue)}))}}
+  const u=`https://api.gateio.ws/api/v4/futures/usdt/contract_stats?contract=${encodeURIComponent(m.sym)}&interval=1h&limit=`;let r;
+  try{r=await getJSON(u+'500',15000)}catch(e){r=await getJSON(u+'100',15000)}
+  return{src:'Gate',pts:(Array.isArray(r)?r:[]).map(x=>{const t=+(x&&x.time);return{t:t>1e12?Math.floor(t/1000):t,usd:+(x&&x.open_interest_usd)}})};
+}
+async function loadLiq(p,g,tok){
+  if(!liqData||liqData.id!==p.id){liqData=null;renderLiq();drawLiq()}
+  let est=null,src='';try{const o=await fetchOI(p,g);if(o&&o.pts.length>2){const cs=await getHistory(p,'1h',500);est=liqEstimate(o.pts,cs);src=o.src}}catch(e){}
+  if(tok!==loadToken||!current||current.p!==p)return;liqData=est?{id:p.id,est,src}:null;renderLiq();drawLiq();
+}
+function drawLiq(){
+  const ch=charts;if(!ch||!ch.lq||!ch.lq.length||!current||!current.cs)return;
+  try{const L=liqData&&liqData.id===current.p.id?liqData.est:null,cs=current.cs,T=cs.map(k=>k.time+tzOff);
+    let k0=L?cs.findIndex(k=>k.time>=L.from):-1;if(k0<0||k0>cs.length-2)k0=Math.max(0,cs.length-2);
+    const span=T.slice(k0),bands=L?L.bins.filter(z=>z.usd>=0.15*L.max).sort((a,b)=>b.usd-a.usd).slice(0,ch.lq.length):[],ac=css('--accent'),d=dec(cs[cs.length-1].close);
+    ch.lq.forEach((s,k)=>{const z=bands[k];if(!z){s.setData([]);return}const a=(0.07+0.3*z.usd/L.max).toFixed(2);
+      s.applyOptions({priceFormat:{type:'price',precision:d,minMove:1/Math.pow(10,d)},baseValue:{type:'price',price:z.lo},topFillColor1:hexA(ac,+a),topFillColor2:hexA(ac,+a)});s.setData(span.map(t=>({time:t,value:z.hi})))});
+    current.liqN=bands.length}catch(e){recordErr('liquidation levels on chart',e)}
+  applyToggles();
+}
+function renderLiq(){
+  const el=$('#liqBox');if(!el)return;const L=current&&liqData&&liqData.id===current.p.id?liqData.est:null;
+  el.hidden=!L;try{el.innerHTML=L?liqHTML(L,liqData.src):''}catch(e){el.hidden=true;recordErr('liquidation card',e)}
+}
+function liqHTML(L,src){
+  const pc=v=>(v>=0?'+':'−')+Math.abs(v*100).toFixed(1)+'%',days=Math.max(1,Math.round((L.to-L.from)/86400));
+  const row=(z,up)=>`<li><b class="${up?'down':'up'}">${fmtUsd(z.lo)} – ${fmtUsd(z.hi)}</b> <span class="muted">(${pc(z.dist)})</span> · about ${fmtVol(z.usd)} of ${up?'shorts':'longs'}</li>`;
+  const side=(arr,up)=>arr.length?`<ul class="bk-walls">${arr.map(z=>row(z,up)).join('')}</ul>`:`<p class="note">No sizeable estimated cluster within 15% ${up?'above':'below'} price.</p>`;
+  return `<h3>Liquidation levels (estimated)</h3><p class="sub">From ${esc(src)} open interest, last ${plural(days,'day')} · amber bands on the chart (Liquidation chip)</p>
+    <p class="big">Estimated: where leveraged positions would be liquidated, from open-interest changes, not real orders.</p>
+    <p><b>Above price</b> (shorts that would be forced to buy):</p>${side(L.above,true)}
+    <p><b>Below price</b> (longs that would be forced to sell):</p>${side(L.below,false)}
+    <p class="note">When price reaches a big cluster, forced closes can push it further for a moment, and fast traders often aim for these areas. How it's estimated: every hour open interest rose, the new positions are assumed to be half longs and half shorts using 10×, 25×, 50× and 100× leverage; a level is removed once price has traded through it. Real leverage, entry prices and other exchanges differ, so treat it as a rough map. Information only.</p>`;
 }
 async function loadW200(p,tok){
   let wk=null;try{wk=await getCandles(p,'1w')}catch(e){}

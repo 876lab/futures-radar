@@ -1,4 +1,10 @@
 [
+  {"date": "2026-12-04", "title": "Estimated liquidation levels", "items": [
+    "New card under every chart: where leveraged traders would be forced out (liquidated), estimated from how open interest changed over the last few weeks. It names the two biggest clusters above and below the price.",
+    "The same areas show as amber bands on the chart (brighter = more positions). The Liquidation levels chip turns them off.",
+    "It's an estimate from public data, not real orders: it assumes new positions are half longs and half shorts at 10x to 100x leverage. Price sometimes runs toward big clusters, but treat it as a rough map.",
+    "Nothing about the chart reading, entry, stop or targets changed."
+  ]},
   {"date": "2026-11-27", "title": "The 24 Nov review, and bubble stages tested", "items": [
     "Review done (details in the roadmap notes): wave dots did not beat random candles on 4H or 1H, so they stay on 1D and 1W charts only. Nothing changes on your charts.",
     "Hidden divergences on 15m were the only signal a little better than random on two runs; it's your call whether to show them, or wait two more weeks for more data.",

@@ -596,6 +596,23 @@ async def main():
             if scheme == "dark" and fvt:
                 try: await pg.locator("#fvgBox").screenshot(path=os.path.join(OUT, "fvg.png"), timeout=5000)
                 except Exception as e: print(f"  note: fair value gap screenshot skipped ({type(e).__name__})")
+            # estimated liquidation levels (owner request 13 Nov 2026): card from (sample) open interest, amber bands, chip switches them
+            if not await pg.locator('[data-ind="liq"]').count(): problems.append(f"[{scheme}] chart: Liquidation levels chip missing")
+            try: await pg.wait_for_selector("#liqBox:not([hidden])", timeout=8000)
+            except Exception: problems.append(f"[{scheme}] chart: liquidation levels card did not appear")
+            lqt = await pg.inner_text("#liqBox") if await pg.is_visible("#liqBox") else ""
+            if lqt and ("not real orders" not in lqt or "Above price" not in lqt or "–" not in lqt): problems.append(f"[{scheme}] chart: liquidation card wrong: {lqt[:120]!r}")
+            for bad in ("undefined", "NaN", "Infinity", "null"):
+                if bad in lqt: problems.append(f"[{scheme}] liquidation card shows '{bad}'")
+            if lqt and await pg.evaluate("!!window.LightweightCharts"):
+                if int(await pg.get_attribute("#cMain", "data-liq") or 0) < 1: problems.append(f"[{scheme}] chart: liquidation bands not drawn")
+                await pg.click('[data-ind="liq"]'); await pg.wait_for_timeout(200)
+                if (await pg.get_attribute("#cMain", "data-liq")) != "0": problems.append(f"[{scheme}] chart: Liquidation chip did not hide the bands")
+                await pg.click('[data-ind="liq"]'); await pg.wait_for_timeout(200)
+                if scheme == "dark": await pg.locator(".chartbox").screenshot(path=os.path.join(OUT, "liq-chart.png"))
+            if lqt:
+                try: await pg.locator("#liqBox").screenshot(path=os.path.join(OUT, f"liq-{scheme}.png"), timeout=5000)
+                except Exception as e: print(f"  note: liquidation card screenshot skipped ({type(e).__name__})")
             if ("Long setup" in sig or "Short setup" in sig) and "In last night's backtest" not in sig: problems.append(f"[{scheme}] chart screen: past win rate missing under a setup")
             for old in ("signal ·", "enter long", "enter short", "avoid for now", "confidence", "size this trade"):
                 if old in sig.lower(): problems.append(f"[{scheme}] chart screen: old wording '{old}' still shown")

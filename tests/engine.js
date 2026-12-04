@@ -359,6 +359,20 @@ f=fvgZones(up.slice(0,13),2);ok(f&&f.bull.length===0,'fvg: candle 3 must be clos
 ok(fvgZones(up.slice(0,3),2)===null&&fvgZones(up,0)===null,'fvg: too few candles or no ATR');
 const g=fvgZones(up.concat(dn.slice(10).map((k,i)=>({...k,time:(15+i)*3600}))),2),h=fvgHTML(g,'1h',null,{top:106,bot:101});
 ok(/Fair value gaps/.test(h)&&/lines up with the box/.test(h)&&!/undefined|NaN/.test(h),'fvg: card text');}
+// estimated liquidation levels (owner request 13 Nov 2026): new open interest split half long / half short over 10-100x
+{const K=(i,h,l)=>({time:i*3600,open:100,high:h||100.2,low:l||99.8,close:100,volume:1}),cs=[];for(let i=0;i<20;i++)cs.push(K(i));
+const oi=[];for(let i=0;i<20;i++)oi.push({t:i*3600,usd:i<10?1e6:2e6});
+let L=liqEstimate(oi,cs),near=(a,b)=>Math.abs(a-b)<1e-6*Math.max(1,Math.abs(b));
+ok(L&&near(L.total,1e6)&&L.above.length===2&&L.below.length===2,'liq: 1M of new positions all mapped '+JSON.stringify(L&&[L.total,L.above.length]));
+ok(L&&near(L.above[0].usd,175000)&&L.above[0].lo<=109.5&&L.above[0].hi>109.5&&L.above[0].side===-1,'liq: biggest short cluster at 10x (≈109.5)');
+ok(L&&near(L.below[0].usd,175000)&&L.below[0].lo<=90.5&&L.below[0].hi>90.5&&L.below[0].side===1&&L.below[0].dist<0&&L.above[0].dist>0,'liq: biggest long cluster at 10x (≈90.5)');
+ok(L&&L.bins.every(z=>z.side>0?z.hi<=100+1e-9:z.lo>=100-1e-9),'liq: longs below price, shorts above');
+const spike=cs.slice();spike[15]=K(15,102,99.8);L=liqEstimate(oi,spike);
+ok(L&&near(L.total,1e6-0.5e6*(0.15+0.2)),'liq: levels price traded through are removed (100x and 50x shorts)');
+const half=oi.map((x,i)=>i>=15?{t:x.t,usd:1e6}:x);L=liqEstimate(half,cs);
+ok(L&&near(L.total,0.5e6),'liq: falling open interest shrinks the estimates');
+ok(liqEstimate(oi.map(x=>({t:x.t,usd:1e6})),cs)===null,'liq: flat open interest gives no map');
+ok(liqEstimate(null,cs)===null&&liqEstimate([{t:'x',usd:1},null,{}],cs)===null&&liqEstimate(oi,[])===null,'liq: junk input');}
 // live vs replay check (track record follow-up a): counts per reading, same score within 0.05R, averages over scored rows only
 {const c=replayCheck([{tf:'1h',read:'same',long:'same',r:1.2,rr:1.2},{tf:'1h',read:'same',long:'levels',r:-1.05,rr:-0.98},{tf:'4h',read:'none',long:'other',r:0.6,rr:-1},
   {tf:'4h',read:'nocandle',long:'nocandle',r:null,rr:null},{tf:'1h',read:'bogus',long:'same',r:0.3,rr:null}]);

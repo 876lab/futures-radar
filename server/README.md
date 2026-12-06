@@ -4,7 +4,7 @@ A small Linux server in Germany that does background jobs GitHub can't: Binance,
 The app itself stays on GitHub Pages (free). The server only makes outgoing requests and publishes results to data branches
 in this repo, the same way the GitHub jobs do.
 
-**Status: not created. Waiting for the owner's approval of the cost below (ROADMAP rule 5). Only the owner can approve.**
+**Status: cost approved by the owner in conversation on 6 Dec 2026 (ROADMAP rule 5). Not created yet: waiting for him to follow the owner steps below.**
 
 ## Cost (for the owner's approval)
 

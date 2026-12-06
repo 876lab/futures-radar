@@ -1,4 +1,9 @@
 [
+  {"date": "2026-12-06", "title": "Bitcoin bottom conditions", "items": [
+    "New card on the News page: how many of six conditions seen near past Bitcoin cycle lows are true right now, shown as \"N of 6 met\".",
+    "It shows how far Bitcoin is below or above its realized price (roughly what all holders paid on average), live, and how deep past drops below it went: about 45% in 2015, 31% in 2018 and 22% in 2022.",
+    "Not a prediction: past bottoms took weeks to months to form, and price kept falling after many of these conditions turned on."
+  ]},
   {"date": "2026-12-04", "title": "Estimated liquidation levels", "items": [
     "New card under every chart: where leveraged traders would be forced out (liquidated), estimated from how open interest changed over the last few weeks. It names the two biggest clusters above and below the price.",
     "The same areas show as amber bands on the chart (brighter = more positions). The Liquidation levels chip turns them off.",

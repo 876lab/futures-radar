@@ -428,6 +428,16 @@ async def main():
                     for want in ("200-week", "Mayer", "Pi Cycle", "all-time high", "days since the last halving", "days to the next", "block 1,050,000", "blocks left at block 925,000"):
                         if want not in cyt: problems.append(f"[{scheme}] cycle gauge: '{want}' missing")
                     if scheme == "dark": await pg.locator("#cyCard").screenshot(path=os.path.join(OUT, "cycle.png"))
+                    # Bitcoin bottom conditions (owner request 6 Dec 2026): N of 6, realized price line, checklist, past stretches
+                    btt = await pg.inner_text("#btmCard") if await pg.locator("#btmCard").count() else ""
+                    for want in ("Bitcoin bottom conditions", "of 6 met", "realized price", "Mayer multiple", "Weekly RSI", "Extreme fear", "Funding negative", "Not a prediction", "Coin Metrics"):
+                        if want not in btt: problems.append(f"[{scheme}] bottom conditions card: '{want}' missing")
+                    for bad in ("undefined", "NaN", "Infinity", "null"):
+                        if bad in btt: problems.append(f"[{scheme}] bottom conditions card shows '{bad}'")
+                    if await pg.locator("#btmCard summary").count():
+                        await pg.click("#btmCard summary"); await pg.wait_for_timeout(150)
+                        if "Days below" not in await pg.inner_text("#btmCard"): problems.append(f"[{scheme}] bottom conditions: past stretches table missing")
+                    await pg.locator("#btmCard").screenshot(path=os.path.join(OUT, f"bottom-{scheme}.png"))
                 if nav == "setups" and ("Crypto cycle:" not in txt or "days to the next" not in txt): problems.append(f"[{scheme}] setups: crypto cycle line (with the halving clock) missing")
                 if nav == "setups" and "Big US news" not in txt: problems.append(f"[{scheme}] setups: big-news warning missing")
                 if nav == "setups" and ("Long setups" not in txt or "Short setups" not in txt): problems.append(f"[{scheme}] setups: 'Long setups'/'Short setups' headings missing")

@@ -359,6 +359,23 @@ f=fvgZones(up.slice(0,13),2);ok(f&&f.bull.length===0,'fvg: candle 3 must be clos
 ok(fvgZones(up.slice(0,3),2)===null&&fvgZones(up,0)===null,'fvg: too few candles or no ATR');
 const g=fvgZones(up.concat(dn.slice(10).map((k,i)=>({...k,time:(15+i)*3600}))),2),h=fvgHTML(g,'1h',null,{top:106,bot:101});
 ok(/Fair value gaps/.test(h)&&/lines up with the box/.test(h)&&!/undefined|NaN/.test(h),'fvg: card text');}
+// Bitcoin bottom conditions (owner request 6 Dec 2026): stretches under the realized price and the six checks
+{const D=86400,rows=[];const add=(n,f)=>{for(let i=0;i<n;i++)rows.push({t:rows.length*D,p:f(i),rp:100})};
+add(10,()=>110);add(20,i=>100-i);add(10,()=>105);add(5,()=>90);add(40,()=>120);add(3,()=>95);
+let E=rpEpisodes(rows);
+ok(E.length===2&&E[0].days===24&&Math.abs(E[0].low+0.19)<1e-9&&E[0].lowT===29*D&&!E[0].open,'bottom: a short trip back above (10 days) stays in the same stretch '+JSON.stringify(E.map(e=>[e.days,e.low])));
+ok(E[1].days===3&&E[1].open&&Math.abs(E[1].low+0.05)<1e-9,'bottom: the latest stretch is still open');
+ok(rpEpisodes([{t:0,p:0,rp:1},null,{t:1,p:1,rp:0}]).length===0&&rpEpisodes('x').length===0,'bottom: junk rows ignored');
+const cs=[];for(let i=0;i<1500;i++)cs.push({time:i*D,close:i<1300?100+i*0.1:230-(i-1300)*0.7});   // long rise, then a 200-day slide
+let B=bottomChecks({cs,rp:120,fng:[10,12,15,9,20,18,11,40],funding:-0.0001});
+const g=k=>B.checks.find(c=>c.k===k);
+ok(B.checks.map(c=>c.k).join()===BOTTOM_KEYS.join()&&B.known===6,'bottom: six checks, all known');
+ok(g('rp').ok===true&&Math.abs(g('rp').v-(cs[1499].close/120-1))<1e-9,'bottom: latest price compared with the realized price');
+ok(g('mayer').ok===true&&g('mayer').v<0.8,'bottom: Mayer multiple under 0.8 after the slide ('+g('mayer').v.toFixed(3)+')');
+ok(g('wrsi').ok===true&&g('fng').ok===true&&g('fund').ok===true,'bottom: weekly RSI, a week of extreme fear and negative funding');
+ok(bottomChecks({cs,rp:120,fng:[10,12,15,9,21,18,11]}).checks.find(c=>c.k==='fng').ok===false,'bottom: one day above 20 breaks the fear streak');
+B=bottomChecks({cs:cs.slice(0,300)});ok(B.known===2&&B.checks.find(c=>c.k==='w200').ok===null&&B.checks.find(c=>c.k==='rp').ok===null,'bottom: missing data is "no data", not "no" ('+B.known+' known)');
+ok(B.met===0&&bottomChecks({}).known===0,'bottom: empty input');}
 // estimated liquidation levels (owner request 13 Nov 2026): new open interest split half long / half short over 10-100x
 {const K=(i,h,l)=>({time:i*3600,open:100,high:h||100.2,low:l||99.8,close:100,volume:1}),cs=[];for(let i=0;i<20;i++)cs.push(K(i));
 const oi=[];for(let i=0;i<20;i++)oi.push({t:i*3600,usd:i<10?1e6:2e6});

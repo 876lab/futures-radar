@@ -555,6 +555,16 @@ details.more[open]>summary::after{content:"−"}
 .ml-body{padding:0 14px 12px;font-size:13.5px;display:grid;gap:8px} .ml-body p{margin:0} .ml-body ul{margin:0;padding-left:18px;display:grid;gap:4px}
 .ml-body li.on{color:var(--fg);font-weight:600} .ml-body li.off{color:var(--muted)} .ml-body .note{font-size:12.5px;color:var(--muted)}
 .ml-key{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:12px;color:var(--muted)} .ml-key i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px;vertical-align:0}
+.bt-head{display:flex;align-items:center;gap:14px} .bt-n b{font-size:34px;line-height:1;font-weight:700} .bt-n span{color:var(--muted);font-size:14px;margin-left:4px}
+.bt-dots{display:flex;gap:6px} .bt-dots i{width:14px;height:14px;border-radius:50%;border:2px solid var(--line)} .bt-dots i.on{background:var(--up);border-color:var(--up)} .bt-dots i.na{border-style:dashed}
+.bt-rp{margin:0;font-size:14px;line-height:1.45}
+.bt-scale{position:relative;height:44px;margin:4px 8px 0} .bt-track{position:absolute;left:0;right:0;top:8px;height:6px;border-radius:3px;background:linear-gradient(90deg,var(--surface-2),var(--down))}
+.bt-tick{position:absolute;top:2px;transform:translateX(-50%);font-size:10px;color:var(--muted);text-align:center;line-height:1.2;padding-top:16px;white-space:nowrap} .bt-tick::before{content:'';position:absolute;left:50%;top:4px;width:2px;height:14px;background:var(--muted)}
+.bt-tick b{display:block;font-weight:600;color:var(--fg)} .bt-now{position:absolute;top:0;transform:translateX(-50%);width:0} .bt-now::before{content:'';position:absolute;left:-7px;top:3px;width:14px;height:14px;border-radius:50%;background:var(--accent);border:2px solid var(--surface)}
+.bt-now b{position:absolute;top:-14px;left:50%;transform:translateX(-50%);font-size:10px;color:var(--accent);white-space:nowrap}
+.bt-list{list-style:none;margin:0;padding:0;display:grid;gap:8px;font-size:13.5px} .bt-list li{display:flex;gap:8px;align-items:flex-start} .bt-list small{display:block;color:var(--muted);font-size:12px}
+.bt-list li.on .bt-ic{color:var(--up)} .bt-list li.off .bt-ic,.bt-list li.na .bt-ic{color:var(--muted)} .bt-list li.na{opacity:.7}
+.bt-tab{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:8px} .bt-tab th{text-align:left;color:var(--muted);font-weight:600} .bt-tab td,.bt-tab th{padding:4px 6px;border-bottom:1px solid var(--line)} .bt-tab small{color:var(--muted)}
 .cy-line{display:flex;align-items:center;gap:8px;width:100%;text-align:left;border:1px solid var(--line);background:none;border-radius:9px;padding:8px 11px;font-size:13px;color:var(--muted);margin:0 0 10px;font-family:inherit;cursor:pointer}
 .cy-line b{color:var(--fg);font-weight:600} .cy-chip{width:10px;height:10px;border-radius:50%;flex:none}
 .fng .lab,.cal .lab{font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:600}
@@ -2293,6 +2303,36 @@ function cycleAt(cs,i){
 }
 function cycleZone(s){if(s==null)return null;
   return s<20?['cold','Cold','Like past cycle lows']:s<40?['cool','Cool','Lower half of past cycles']:s<60?['mid','Middle','Neither stretched nor washed out']:s<80?['warm','Warm','Heating up']:['hot','Hot','Like past cycle tops']}
+/* Bitcoin bottom conditions (owner request 6 Dec 2026; information only, never a prediction or a signal).
+   Realized price = realized cap ÷ supply (Coin Metrics), the average price every coin last moved at.
+   rpEpisodes(rows): rows [{t, p price, rp realized price}] daily, oldest first. Stretches with price under the realized
+   price; a stretch ends after `gap` days back above. days = days below, low = deepest (p/rp − 1), open = still going. */
+function rpEpisodes(rows,gap){
+  gap=gap||30;const out=[];let cur=null,above=0;
+  for(const r of Array.isArray(rows)?rows:[]){if(!r||!(r.p>0)||!(r.rp>0))continue;const d=r.p/r.rp-1;
+    if(d<0){if(!cur)cur={from:r.t,to:r.t,days:0,low:d,lowT:r.t};cur.to=r.t;cur.days++;if(d<cur.low){cur.low=d;cur.lowT=r.t}above=0}
+    else if(cur&&++above>=gap){out.push(cur);cur=null;above=0}}
+  if(cur){cur.open=true;out.push(cur)}
+  return out;
+}
+// The six checks, each true / false / null (no data). cs: Bitcoin daily candles oldest first (1,400+ for the 200-week
+// average); rp: latest realized price; fng: Fear & Greed values newest first; funding: average funding rate per 8 hours.
+const BOTTOM_KEYS=['rp','mayer','w200','wrsi','fng','fund'];
+function bottomChecks(o){
+  o=o||{};const cs=Array.isArray(o.cs)?o.cs:[],n=cs.length,price=o.price>0?o.price:n?cs[n-1].close:null;
+  const avg=k=>{if(n<k)return null;let s=0;for(let i=n-k;i<n;i++)s+=cs[i].close;return s/k};
+  const a200=avg(200),a1400=avg(1400),wk=[];for(let i=n-1;i>=0;i-=7)wk.push(cs[i].close);wk.reverse();
+  const wr=wk.length>15?rsi(wk,14):null,w=wr?wr[wr.length-1]:null,f=Array.isArray(o.fng)?o.fng.filter(v=>isFinite(v)):[];
+  const c=(k,ok,v)=>({k,ok,v:v==null||!isFinite(v)?null:v});
+  const checks=[
+    c('rp',o.rp>0&&price>0?price<o.rp:null,o.rp>0&&price>0?price/o.rp-1:null),
+    c('mayer',a200&&price>0?price/a200<0.8:null,a200&&price>0?price/a200:null),
+    c('w200',a1400&&price>0?price/a1400<=1.05:null,a1400&&price>0?price/a1400:null),
+    c('wrsi',w!=null?w<30:null,w),
+    c('fng',f.length>=7?f.slice(0,7).every(v=>v<=20):null,f.length?f[0]:null),
+    c('fund',o.funding!=null&&isFinite(o.funding)?o.funding<0:null,o.funding)];
+  return{price,checks,met:checks.filter(x=>x.ok===true).length,known:checks.filter(x=>x.ok!==null).length};
+}
 /* Market light (owner request, 1 Nov 2026; information only, never changes a setup). Bitcoin's daily candles, oldest
    first, plus the cycle score and Fear & Greed when known. Hot points and oversold points are counted; 3 or more on one
    side (and more than the other side) gives red or green. Otherwise, unusually big swings give purple, and calm gives amber. */
@@ -2872,8 +2912,17 @@ function cleanCycle(j){
   for(const k of ['red','green','purple','amber']){const x=L[k];if(x&&fin(x.days)&&x.days>0)lk[k]={days:Math.round(x.days),eps:fin(x.eps)?Math.round(x.eps):0,f7:fs(x.f7),f30:fs(x.f30)}}
   const light={from:j.light&&fin(j.light.from)?j.light.from:null,k:lk};
   const hv=j.halving&&typeof j.halving==='object'&&fin(j.halving.height)&&fin(j.halving.tipT)&&fin(j.halving.sec)?{height:Math.round(j.halving.height),tipT:j.halving.tipT,sec:j.halving.sec}:null;
-  return{halving:hv,light,updated:fin(j.updated)?j.updated:0,t:fin(j.t)?j.t:0,price:j.price,ath:fin(j.ath)?j.ath:null,athT:fin(j.athT)?j.athT:null,score:sc(j.score),m,phase:ph,marks,hist,
+  return{bottom:cleanBottom(j.bottom),halving:hv,light,updated:fin(j.updated)?j.updated:0,t:fin(j.t)?j.t:0,price:j.price,ath:fin(j.ath)?j.ath:null,athT:fin(j.athT)?j.athT:null,score:sc(j.score),m,phase:ph,marks,hist,
     source:typeof j.source==='string'?j.source.slice(0,40):'',days:fin(j.days)?j.days:0}
+}
+function cleanBottom(b){
+  if(!b||typeof b!=='object')return null;const fin=v=>typeof v==='number'&&isFinite(v);
+  const checks=(Array.isArray(b.checks)?b.checks:[]).filter(c=>c&&BOTTOM_KEYS.includes(c.k)).map(c=>({k:c.k,ok:c.ok===true?true:c.ok===false?false:null,v:fin(c.v)?c.v:null}));
+  if(checks.length!==BOTTOM_KEYS.length)return null;
+  const eps=(Array.isArray(b.eps)?b.eps:[]).slice(-12).filter(e=>e&&fin(e.from)&&fin(e.days)&&fin(e.low)&&e.low<0&&e.low>-1).map(e=>({from:e.from,to:fin(e.to)?e.to:e.from,days:Math.round(e.days),low:e.low,lowT:fin(e.lowT)?e.lowT:e.from,open:e.open===true}));
+  const by={};const F=b.funding&&typeof b.funding==='object'&&b.funding.by&&typeof b.funding.by==='object'?b.funding.by:{};for(const k of ['gate','bybit','binance'])if(fin(F[k]))by[k]=clamp(F[k],-0.05,0.05);
+  return{rp:fin(b.rp)&&b.rp>0?b.rp:null,rpT:fin(b.rpT)?b.rpT:null,rpSrc:typeof b.rpSrc==='string'?b.rpSrc.slice(0,40):'',streak:fin(b.streak)?Math.max(0,Math.round(b.streak)):0,eps,checks,
+    fng:(Array.isArray(b.fng)?b.fng:[]).slice(0,10).filter(v=>fin(v)&&v>=0&&v<=100),fund:Object.keys(by).length?{avg:fin(b.funding.avg)?clamp(b.funding.avg,-0.05,0.05):null,by}:null};
 }
 async function loadCycle(){
   if(cy.loading||(cy.data&&NOW()-cy.at<60*60000)||(!cy.data&&cy.at&&NOW()-cy.at<5*60000))return;cy.loading=true;
@@ -2926,8 +2975,9 @@ function renderLight(){
   const L=LIGHT[l.k];el.className='mlight '+L[0];
   t.innerHTML=`<b>Market light: ${L[1]}</b><span>${L[2]}</span>`;el.querySelector('summary').setAttribute('aria-label',`Market light ${L[1]}: ${L[2]}. Tap for why.`);
   const h=lightHTML(l);if(b._h!==h){b.innerHTML=h;b._h=h}
+  renderBottom();
 }
-function renderCycleBits(){renderLight();const c=document.getElementById('cyCard');if(c)c.innerHTML=cycleCardHTML();const l=document.getElementById('setCycle');if(l){const h=cycleLineHTML();l.innerHTML=h;l.hidden=!h}}
+function renderCycleBits(){renderLight();renderBottom();const c=document.getElementById('cyCard');if(c)c.innerHTML=cycleCardHTML();const l=document.getElementById('setCycle');if(l){const h=cycleLineHTML();l.innerHTML=h;l.hidden=!h}}
 const CY_COL={cold:'var(--c2)',cool:'var(--c2)',mid:'var(--c4)',warm:'var(--accent)',hot:'var(--down)'};
 function cycleGauge(s){
   // half-circle dial, 0 on the left (like past lows) to 100 on the right (like past tops)
@@ -2977,6 +3027,46 @@ function cycleCardHTML(){
       ${marks}
     </details>
     <p class="note">Information only: it doesn't change any setup. Bitcoin has had only four cycles, and ETFs and big institutions may change the old rhythm, so this shows how today compares with past cycles, not what comes next. Price measures only, from ${esc(d.source||'Gate')}; updated ${esc(agoShort(d.updated))}.</p>`;
+}
+// Bitcoin bottom conditions card (News page). The daily/hourly job supplies the realized price and the checks; the
+// "below the realized price" line uses the live Bitcoin price from the market light's candles when they're loaded.
+function renderBottom(){const el=document.getElementById('btmCard');if(!el)return;let h;try{h=bottomCardHTML()}catch(e){recordErr('bottom conditions card',e);h=''}if(el._h!==h){el.innerHTML=h;el._h=h}}
+// past lows on the bar; lows within 4 points of each other share one tick so the labels don't overlap
+function btTicks(past){
+  const yr=t=>new Date(t*1000).getUTCFullYear(),gs=[];
+  for(const e of past.slice().sort((a,b)=>b.low-a.low)){const g=gs[gs.length-1];if(g&&g.lo-e.low<0.04){g.lo=e.low;g.e.push(e)}else gs.push({hi:e.low,lo:e.low,e:[e]})}
+  return gs.map(g=>{const ys=g.e.map(e=>yr(e.lowT)).sort(),a=Math.round(-g.hi*100),b=Math.round(-g.lo*100);
+    return{at:(g.hi+g.lo)/2,yrs:ys.map((y,i)=>i?String(y).slice(2):y),lbl:a===b?`−${a}%`:`−${a}–${b}%`}});
+}
+const BT_TXT={rp:'Price under the realized price (what holders paid on average)',mayer:'Price under 0.8× its 200-day average (Mayer multiple)',w200:'Price at or under its 200-week average',
+  wrsi:'Weekly RSI under 30 (very oversold)',fng:'Extreme fear (20 or lower) for 7 days in a row',fund:'Funding negative on the busiest futures (shorts paying longs)'};
+function bottomCardHTML(){
+  const d=cy.data,B=d&&d.bottom;
+  if(!B)return `<h3>Bitcoin bottom conditions</h3><p class="note">${cy.loading||!cy.at?'Loading…':'Appears after the next update of the cycle data.'}</p>`;
+  const live=ml.cs&&ml.cs.length?ml.cs[ml.cs.length-1].close:null,price=live||d.price;
+  const checks=B.checks.map(c=>c.k==='rp'&&B.rp&&price?{k:'rp',ok:price<B.rp,v:price/B.rp-1}:c);
+  const met=checks.filter(c=>c.ok===true).length,known=checks.filter(c=>c.ok!==null).length,pc=v=>Math.abs(v*100).toFixed(1)+'%';
+  const val={rp:v=>`${pc(v)} ${v<0?'below':'above'} (${fmtUsd(B.rp)})`,mayer:v=>v.toFixed(2)+'×',w200:v=>v.toFixed(2)+'× the average',wrsi:v=>'RSI '+Math.round(v),
+    fng:v=>'today '+Math.round(v)+(B.fng.length>1?` · last 7: ${B.fng.slice(0,7).map(Math.round).join(', ')}`:''),
+    fund:v=>(v*100).toFixed(4)+'% per period'+(B.fund?` (${Object.keys(B.fund.by).map(k=>EX[k]?EX[k].name:k).join(', ')})`:'')};
+  const dots=checks.map(c=>`<i class="${c.ok===true?'on':c.ok===false?'off':'na'}"></i>`).join('');
+  const list=checks.map(c=>`<li class="${c.ok===true?'on':c.ok===false?'off':'na'}"><span class="bt-ic" aria-hidden="true">${c.ok===true?'●':c.ok===false?'○':'–'}</span><span>${BT_TXT[c.k]}<small>${c.v==null?'no data right now':esc(val[c.k](c.v))}</small></span></li>`).join('');
+  const dep=B.rp&&price?price/B.rp-1:null,past=B.eps.filter(e=>!e.open),deepest=past.reduce((m,e)=>Math.min(m,e.low),0);
+  const max=Math.max(0.5,-deepest+0.05,dep!=null?-dep+0.05:0),x=v=>(clamp(-v/max,0,1)*100).toFixed(1)+'%',yr=t=>new Date(t*1000).getUTCFullYear();
+  const scale=dep!=null&&dep<0&&past.length?`<div class="bt-scale" role="img" aria-label="Today ${pc(dep)} below the realized price; past lows ${past.map(e=>yr(e.lowT)+' '+pc(e.low)).join(', ')}">
+      <span class="bt-track"></span>${btTicks(past).map(g=>`<span class="bt-tick" style="left:${x(g.at)}"><b>${g.yrs.join('/')}</b>${g.lbl}</span>`).join('')}<span class="bt-now" style="left:${x(dep)}"><b>Now</b></span></div>
+      <p class="note">Bar: how far under the realized price Bitcoin is today, against the deepest point of each past stretch (0% on the left).</p>`:'';
+  const rpLine=dep==null?'<p class="note">The realized price couldn\'t be loaded on the last update, so that check is left out.</p>':
+    `<p class="bt-rp">Bitcoin ${live?'now':'at the last update'}: <b>${fmtUsd(price)}</b>, <b class="${dep<0?'down':'up'}">${pc(dep)} ${dep<0?'below':'above'}</b> the realized price of ${fmtUsd(B.rp)}${dep<0&&B.streak?` · day ${B.streak} below it`:''}.</p>`;
+  const fmtD=t=>new Date(t*1000).toLocaleDateString('en-US',{month:'short',year:'numeric',timeZone:'UTC'});
+  const table=B.eps.length?`<details><summary>Past stretches below the realized price</summary><table class="bt-tab"><tr><th>Began</th><th>Days below</th><th>Deepest</th></tr>
+      ${B.eps.slice().reverse().map(e=>`<tr><td>${esc(fmtD(e.from))}${e.open?' <b>(now)</b>':''}</td><td>${e.days}</td><td>−${(-e.low*100).toFixed(0)}% <small>${esc(fmtD(e.lowT))}</small></td></tr>`).join('')}</table>
+      <p class="note">A stretch ends after 30 days back above the realized price. Past cycle lows came 20–45% under it, and the time below ranged from a week (March 2020) to most of a year (2015, 2018).</p></details>`:'';
+  return `<h3>Bitcoin bottom conditions</h3>
+    <div class="bt-head"><div class="bt-n"><b>${met}</b><span>of ${known} met</span></div><div class="bt-dots" aria-hidden="true">${dots}</div></div>
+    <p class="note">Conditions seen near past cycle lows. Not a prediction: bottoms have taken months to form, and price has kept falling after many of these turned on.</p>
+    ${rpLine}${scale}<ul class="bt-list">${list}</ul>${table}
+    <p class="note">Information only, not financial advice. Realized price: Coin Metrics community data (realized cap ÷ supply, updated daily, CC BY-NC 4.0)${B.rpT?`, as of ${esc(dateStr(B.rpT*1000))}`:''}; prices from ${esc(d.source||'Gate')}; Fear &amp; Greed: alternative.me; updated ${esc(agoShort(d.updated))}. Only 4–5 past cycles exist, so treat these as context.</p>`;
 }
 const NTOPICS=[['all','All'],['crypto','Crypto'],['macro','Markets & macro'],['reg','Regulation'],['ex','Exchanges & listings'],['risk','Hacks & liquidations']];
 const X_ACCTS=[['CoinDesk','CoinDesk'],['Cointelegraph','Cointelegraph'],['TheBlock__','The Block'],['WuBlockchain','Wu Blockchain'],['federalreserve','Federal Reserve'],['SECGov','SEC'],['binance','Binance'],['Bybit_Official','Bybit']];
@@ -3088,6 +3178,7 @@ function renderNews(force){
   const failed=(d.sources||[]).filter(s=>!s.ok).map(s=>s.name);
   area.innerHTML=`<div class="news" id="newsRoot">
     <div class="card cy" id="cyCard">${cycleCardHTML()}</div>
+    <div class="card cy bt" id="btmCard">${bottomCardHTML()}</div>
     <div class="card cy fil" id="filCard">${filCardHTML()}</div>
     <div class="ntop">${fngHTML(d.fng)}${vixHTML(d.vix)}${calHTML(d.calendar)}</div>
     <div class="opts">${NTOPICS.map(([k,l])=>`<button type="button" class="opt sm" data-ntopic="${k}" aria-pressed="${tp===k}">${l}</button>`).join('')}</div>

@@ -4,7 +4,7 @@ A small Linux server in Germany that does background jobs GitHub can't: Binance,
 The app itself stays on GitHub Pages (free). The server only makes outgoing requests and publishes results to data branches
 in this repo, the same way the GitHub jobs do.
 
-**Status: cost approved by the owner in conversation on 6 Dec 2026 (ROADMAP rule 5). Not created yet: waiting for him to follow the owner steps below.**
+**Status: running since 6 Dec 2026 (cost approved by the owner that day, ROADMAP rule 5). Bangalore (BLR1). Jobs: `reach.sh` (hourly), `news.sh` (every 15 minutes).**
 
 ## Cost (for the owner's approval)
 

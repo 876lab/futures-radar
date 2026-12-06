@@ -3041,7 +3041,7 @@ function btTicks(past){
 const BT_TXT={rp:'Price under the realized price (what holders paid on average)',mayer:'Price under 0.8× its 200-day average (Mayer multiple)',w200:'Price at or under its 200-week average',
   wrsi:'Weekly RSI under 30 (very oversold)',fng:'Extreme fear (20 or lower) for 7 days in a row',fund:'Funding negative on the busiest futures (shorts paying longs)'};
 function bottomCardHTML(){
-  const d=cy.data,B=d&&d.bottom;
+  const d=cy.data,B=d&&d.bottom,fmtUsd=v=>v==null||!isFinite(v)?'—':'$'+Math.round(v).toLocaleString('en-US');
   if(!B)return `<h3>Bitcoin bottom conditions</h3><p class="note">${cy.loading||!cy.at?'Loading…':'Appears after the next update of the cycle data.'}</p>`;
   const live=ml.cs&&ml.cs.length?ml.cs[ml.cs.length-1].close:null,price=live||d.price;
   const checks=B.checks.map(c=>c.k==='rp'&&B.rp&&price?{k:'rp',ok:price<B.rp,v:price/B.rp-1}:c);
@@ -3053,9 +3053,9 @@ function bottomCardHTML(){
   const list=checks.map(c=>`<li class="${c.ok===true?'on':c.ok===false?'off':'na'}"><span class="bt-ic" aria-hidden="true">${c.ok===true?'●':c.ok===false?'○':'–'}</span><span>${BT_TXT[c.k]}<small>${c.v==null?'no data right now':esc(val[c.k](c.v))}</small></span></li>`).join('');
   const dep=B.rp&&price?price/B.rp-1:null,past=B.eps.filter(e=>!e.open),deepest=past.reduce((m,e)=>Math.min(m,e.low),0);
   const max=Math.max(0.5,-deepest+0.05,dep!=null?-dep+0.05:0),x=v=>(clamp(-v/max,0,1)*100).toFixed(1)+'%',yr=t=>new Date(t*1000).getUTCFullYear();
-  const scale=dep!=null&&dep<0&&past.length?`<div class="bt-scale" role="img" aria-label="Today ${pc(dep)} below the realized price; past lows ${past.map(e=>yr(e.lowT)+' '+pc(e.low)).join(', ')}">
-      <span class="bt-track"></span>${btTicks(past).map(g=>`<span class="bt-tick" style="left:${x(g.at)}"><b>${g.yrs.join('/')}</b>${g.lbl}</span>`).join('')}<span class="bt-now" style="left:${x(dep)}"><b>Now</b></span></div>
-      <p class="note">Bar: how far under the realized price Bitcoin is today, against the deepest point of each past stretch (0% on the left).</p>`:'';
+  const scale=dep!=null&&dep<0&&past.some(e=>e.low<=-0.2)?`<div class="bt-scale" role="img" aria-label="Today ${pc(dep)} below the realized price; past lows ${past.map(e=>yr(e.lowT)+' '+pc(e.low)).join(', ')}">
+      <span class="bt-track"></span>${btTicks(past.filter(e=>e.low<=-0.2)).map(g=>`<span class="bt-tick" style="left:${x(g.at)}"><b>${g.yrs.join('/')}</b>${g.lbl}</span>`).join('')}<span class="bt-now" style="left:${x(dep)}"><b>Now</b></span></div>
+      <p class="note">Bar: how far under the realized price Bitcoin is today, against the deepest point of past cycle lows that went 20% or more under it (0% on the left). Shorter dips are in the table below.</p>`:'';
   const rpLine=dep==null?'<p class="note">The realized price couldn\'t be loaded on the last update, so that check is left out.</p>':
     `<p class="bt-rp">Bitcoin ${live?'now':'at the last update'}: <b>${fmtUsd(price)}</b>, <b class="${dep<0?'down':'up'}">${pc(dep)} ${dep<0?'below':'above'}</b> the realized price of ${fmtUsd(B.rp)}${dep<0&&B.streak?` · day ${B.streak} below it`:''}.</p>`;
   const fmtD=t=>new Date(t*1000).toLocaleDateString('en-US',{month:'short',year:'numeric',timeZone:'UTC'});

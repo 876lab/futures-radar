@@ -3066,7 +3066,7 @@ function bottomCardHTML(){
     <div class="bt-head"><div class="bt-n"><b>${met}</b><span>of ${known} met</span></div><div class="bt-dots" aria-hidden="true">${dots}</div></div>
     <p class="note">Conditions seen near past cycle lows. Not a prediction: bottoms have taken months to form, and price has kept falling after many of these turned on.</p>
     ${rpLine}${scale}<ul class="bt-list">${list}</ul>${table}
-    <p class="note">Information only, not financial advice. Realized price: Coin Metrics community data (realized cap ÷ supply, updated daily, CC BY-NC 4.0)${B.rpT?`, as of ${esc(dateStr(B.rpT*1000))}`:''}; prices from ${esc(d.source||'Gate')}; Fear &amp; Greed: alternative.me; updated ${esc(agoShort(d.updated))}. Only 4–5 past cycles exist, so treat these as context.</p>`;
+    <p class="note">Information only, not financial advice. Realized price: Coin Metrics community data (price ÷ MVRV, updated daily, CC BY-NC 4.0)${B.rpT?`, as of ${esc(dateStr(B.rpT*1000))}`:''}; prices from ${esc(d.source||'Gate')}; Fear &amp; Greed: alternative.me; updated ${esc(agoShort(d.updated))}. Only 4–5 past cycles exist, so treat these as context.</p>`;
 }
 const NTOPICS=[['all','All'],['crypto','Crypto'],['macro','Markets & macro'],['reg','Regulation'],['ex','Exchanges & listings'],['risk','Hacks & liquidations']];
 const X_ACCTS=[['CoinDesk','CoinDesk'],['Cointelegraph','Cointelegraph'],['TheBlock__','The Block'],['WuBlockchain','Wu Blockchain'],['federalreserve','Federal Reserve'],['SECGov','SEC'],['binance','Binance'],['Bybit_Official','Bybit']];

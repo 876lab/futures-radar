@@ -59,22 +59,26 @@ async function halvingData() {
 // Realized price: Coin Metrics Community API (no key; data licensed CC BY-NC 4.0, credited in the app as "Coin Metrics"),
 // GET /v4/timeseries/asset-metrics?assets=btc&metrics=CapRealUSD,SplyCur,PriceUSD&frequency=1d
 // https://docs.coinmetrics.io/api/v4/ . Realized price = CapRealUSD / SplyCur.
+// The community tier refuses CapRealUSD (403, checked 6 Dec 2026), so MVRV (market cap ÷ realized cap) is tried next:
+// realized price = PriceUSD ÷ CapMVRVCur.
 async function realizedRows() {
-  const q = '/v4/timeseries/asset-metrics?assets=btc&metrics=CapRealUSD,SplyCur,PriceUSD&frequency=1d&start_time=2010-07-18&page_size=10000';
-  for (const host of ['https://community-api.coinmetrics.io', 'https://api.coinmetrics.io']) {
+  const H = 'https://community-api.coinmetrics.io', base = '/v4/timeseries/asset-metrics?assets=btc&frequency=1d&start_time=2010-07-18&page_size=10000&metrics=';
+  const tries = [[H, 'CapRealUSD,SplyCur,PriceUSD'], [H, 'CapMVRVCur,PriceUSD']];
+  for (const [host, metrics] of tries) {
     try {
-      const rows = []; let url = host + q;
+      const rows = []; let url = host + base + metrics;
       for (let k = 0; url && k < 5; k++) {
         const j = await getJSON(url);
         for (const d of (j && Array.isArray(j.data) ? j.data : [])) {
-          const cap = +d.CapRealUSD, sup = +d.SplyCur, p = +d.PriceUSD, t = Math.floor(Date.parse(d.time) / 1000);
-          if (cap > 0 && sup > 0 && p > 0 && t > 0) rows.push({ t, p, rp: cap / sup });
+          const p = +d.PriceUSD, t = Math.floor(Date.parse(d.time) / 1000);
+          const rp = +d.CapRealUSD > 0 && +d.SplyCur > 0 ? +d.CapRealUSD / +d.SplyCur : +d.CapMVRVCur > 0 ? p / +d.CapMVRVCur : null;
+          if (rp > 0 && p > 0 && t > 0) rows.push({ t, p, rp });
         }
         url = j && j.next_page_url; await sleep(800);
       }
-      if (rows.length > 1000) return { rows: rows.sort((a, b) => a.t - b.t), src: host.replace('https://', '') };
-      console.error('realized price from ' + host + ': only ' + rows.length + ' rows');
-    } catch (e) { console.error('realized price from ' + host + ': ' + e.message); }
+      if (rows.length > 1000) return { rows: rows.sort((a, b) => a.t - b.t), src: 'Coin Metrics ' + metrics.split(',')[0] };
+      console.error('realized price via ' + metrics + ': only ' + rows.length + ' rows');
+    } catch (e) { console.error('realized price via ' + metrics + ': ' + e.message.slice(0, 200)); }
   }
   return null;
 }

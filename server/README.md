@@ -49,13 +49,13 @@ address ranges whatever the country, so the first job is a reach check: if Bybit
 
 1. Go to **digitalocean.com** → Sign up (email, then a payment card; this is where the $6/month starts once a Droplet exists).
 2. **Create → Droplets.**
-   - Region: **Frankfurt** (FRA1).
+   - Region: **Bangalore** (BLR1); London (LON1) if Bangalore is unavailable. Frankfurt had no Basic plans on 6 Dec 2026, and Binance blocks the US, Canada, the Netherlands and Malaysia, Bybit blocks Singapore.
    - Image: **Ubuntu 24.04 (LTS)**.
    - Size: **Basic → Regular → $6/mo** (1 GB / 1 CPU).
    - Authentication: **Password**. Make a long one and keep it in your password manager (only needed for the emergency console).
    - **Advanced options → Add initialization scripts**: paste the whole of `server/cloud-init.yaml` from this repo.
    - Hostname: `futures-radar`. Leave backups and other add-ons off. **Create Droplet.**
-3. Wait about 5 minutes, then open the Droplet → **Access → Launch Recovery Console**. The screen shows a line starting
+3. Wait about 5 minutes, then open the Droplet → **Settings → Recovery console → Launch Console** (log in as root with the Droplet password if the key isn't on the screen; it is in the welcome message). The screen shows a line starting
    `ssh-ed25519 …futures-radar server`. Copy that whole line (or take a screenshot and send it to Claude to type out).
 4. On GitHub: **876lab/futures-radar → Settings → Deploy keys → Add deploy key.** Title `cloud server`, paste the line,
    tick **Allow write access**, **Add key**.

@@ -1,4 +1,10 @@
 [
+  {"date": "2026-12-11", "title": "Divergence marks where they appeared", "items": [
+    "The purple Div and blue HDiv marks now sit on the candle where the divergence was actually spotted, 3 candles after the high or low, not on the top itself. On EVAA 1D the mark used to sit on the $20 top although it only showed up days later, after the crash.",
+    "The divergence card now says \"Spotted on Dec 7, 3 candles after the high\" (for example) so you can see how late it came.",
+    "The help explains why B/S flips come late after a steep run: the Supertrend line trails about 3 average candles behind price, so on 1D the S can appear well off the top. 1H and 4H flip much sooner.",
+    "Nothing about the chart reading, entry, stop or targets changed."
+  ]},
   {"date": "2026-12-11", "title": "Stretched warning and the Unusual tab", "items": [
     "Charts now warn when price is very stretched: far above (or below) its 20-candle average with RSI very high (or low). A strip shows which candle sizes are stretched at once, and a Stretched chip marks past stretched runs on the chart.",
     "\"Blow-off risk\" shows when it's extreme or when a climax candle appears (record volume with a long wick). Runs this steep often end abruptly; nobody can time the top.",

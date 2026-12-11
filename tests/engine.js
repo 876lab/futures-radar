@@ -156,7 +156,11 @@ ok(divAt(d,32,20)===null&&divAt(d,33,20)===d[0]&&divAt(d,53,20)===d[0]&&divAt(d,
 const r2=rsi.map((v,i)=>i<20?v:50+(v-50)*3);ok(rsiDivergences(cs,r2,0).length===0,'divergence: no divergence when RSI confirms the new high');
 const inv=mk(prices.map(p=>200-p)),rinv=rsi.map(v=>100-v);const d2=rsiDivergences(inv,rinv,0);ok(d2.length===1&&d2[0].dir===1,'divergence: lower low with higher RSI low is bullish');
 let same=true;for(const L of [33,36,44]){const a=rsiDivergences(cs.slice(0,L+1),rsi.slice(0,L+1),0),b=d.filter(x=>x.at<=L);if(JSON.stringify(a)!==JSON.stringify(b))same=false}
-ok(same,'divergence: no look-ahead (same result on data cut at each candle)');}
+ok(same,'divergence: no look-ahead (same result on data cut at each candle)');
+// chart marks sit on the candle where each divergence was spotted (owner request 10 Dec 2026), never on the swing itself
+const Tm=cs.map(k=>k.time+5),dm=divMarkList(d.concat(d2),Tm,'#reg','#hid');
+ok(dm.length===2&&dm[0].time===Tm[33]&&dm[0].time!==Tm[30]&&dm[0].position==='aboveBar'&&dm[0].text==='Div'&&dm[0].color==='#reg'&&dm[1].position==='belowBar','divergence marks: on the confirmation candle ('+JSON.stringify(dm.map(m=>[m.time,m.position]))+')');
+ok(divMarkList([{kind:'hidden',dir:1,at:2}],Tm,'#reg','#hid')[0].text==='HDiv'&&divMarkList([{kind:'hidden',dir:1,at:2}],Tm,'#reg','#hid')[0].color==='#hid'&&divMarkList([{dir:1,at:999}],Tm,'a','b').length===0&&divMarkList(null,Tm,'a','b').length===0,'divergence marks: hidden in its own colour, marks past the chart dropped');}
 // backtest lab: picks must beat today's rules on both halves
 {const base={f:'Confirmed setups (what Setups shows)',e:"Today's stop and targets",n:2000,avgR:-0.1,older:-0.05,newer:-0.15,nOld:1000,nNew:1000};
 const a={f:'4H only, confirmed',e:'x',n:600,avgR:0.05,older:0.02,newer:0.08,nOld:300,nNew:300},b={f:'y',e:'x',n:600,avgR:0.2,older:0.5,newer:-0.2,nOld:300,nNew:300},c={f:'z',e:'x',n:90,avgR:0.5,older:0.5,newer:0.5,nOld:45,nNew:45};

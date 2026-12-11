@@ -970,7 +970,7 @@ body::before{background:var(--glass);-webkit-backdrop-filter:blur(16px);backdrop
       <dt>Agreement</dt><dd>How many indicators line up, from 0 to 100. Above 70 is strong agreement. It is not a probability of winning.</dd>
       <dt>Position size calculator</dt><dd>Works out a position size from your own account size and risk %. A calculator using your own numbers, not a recommendation.</dd>
       <dt>Big news warning</dt><dd>An amber note on the chart reading and Setups page when a big US release (like CPI, jobs or a Fed decision) is within 30 minutes. Prices often spike both ways then, and stops can fill worse than planned. Earlier in the day, Setups shows a quiet “Big news later today” line with the times so you can plan around them. A second switch also counts Japan, China and euro-area releases (like Bank of Japan or ECB rate decisions). It never changes the chart reading.</dd>
-      <dt>B and S on the chart</dt><dd>Where Supertrend flipped to buy (B) or sell (S).</dd>
+      <dt>B and S on the chart</dt><dd>Where Supertrend flipped to buy (B) or sell (S), on the candle whose close went through the line. The line trails about 3 ATR (three average candle ranges) behind price, so after a steep run the flip comes late: on 1D price can already be far off the top before the S appears. Shorter candle sizes (1H, 4H) flip much sooner. Divergence marks (Div, HDiv) are likewise drawn where they were spotted, 3 candles after the swing high or low.</dd>
     </dl>
     <h3>The indicators</h3>
     <dl>
@@ -981,7 +981,7 @@ body::before{background:var(--glass);-webkit-backdrop-filter:blur(16px);backdrop
       <dt>EMA 20 / 50 / 200</dt><dd>Moving averages. Price above them, with the short line on top, is a classic uptrend.</dd>
       <dt>Funding</dt><dd>A small fee swapped between longs and shorts every few hours on perpetuals. Positive means longs pay shorts.</dd>
       <dt>Volume</dt><dd>Dollar value traded. A move on rising volume is more trustworthy.</dd>
-      <dt>RSI divergence</dt><dd>When price makes a new high but RSI 12 peaks lower (bearish), or price makes a new low but RSI bottoms higher (bullish): a sign the move is losing strength. Purple "Div" marks on 1H, 4H and 1D charts; it's a warning, not a reversal signal, and it appears a few candles after the swing. The nightly backtest measures how often it pointed the right way.</dd>
+      <dt>RSI divergence</dt><dd>When price makes a new high but RSI 12 peaks lower (bearish), or price makes a new low but RSI bottoms higher (bullish): a sign the move is losing strength. Purple "Div" marks on 1H, 4H and 1D charts; it's a warning, not a reversal signal. It is spotted 3 candles after the swing high or low, and the mark sits on that candle, so after a sharp turn price may already be well off the top or bottom. The nightly backtest measures how often it pointed the right way.</dd>
       <dt>Stop-hunts</dt><dd>Amber "Hunt" arrows (1H, 4H, 1D): a candle pokes past a recent swing high or low, where many traders keep their stops, then closes back on the other side, so the breakout failed. Often comes before a move the other way; a warning, not a guarantee. Measured nightly by the backtest.</dd>
       <dt>Wave signals (1D only)</dt><dd>Green "Wave" dot under a daily candle: the wave (a momentum oscillator, WaveTrend) turns up while oversold and the 20-day average is at or below the 200-day. Red dot above: the wave turns down while overheated and price is stretched 3+ daily ranges above the 200-day. With under 220 days of history the 100-day (or 50-day) average stands in. Rare by design; the nightly backtest measures how often they were right. Information only.</dd>
       <dt>200W EMA</dt><dd>The 200-week exponential moving average: Bitcoin's long-term trend line, watched at cycle lows. The dashed purple line shows it on every candle size (on smaller sizes it uses the last finished week), and the legend shows how far price is above or below it. It needs 200 weeks of history, so newer coins don't have one. Switch it off with the 200W EMA chip.</dd>
@@ -2601,6 +2601,9 @@ function rsiDivergences(cs,r,from,e50){
 }
 // the latest divergence already known at candle i and no older than `maxAge` candles (from its confirmation)
 function divAt(divs,i,maxAge,kind){kind=kind||'regular';let best=null;for(const d of divs){if(d.at>i)break;if((d.kind||'regular')===kind&&i-d.at<=maxAge)best=d}return best}
+// chart marks for divergences, drawn on the candle where each was spotted (`at`, DIV_K candles after the swing), not on the
+// swing itself: a mark on the top looked like it had been there before the drop (owner request, 10 Dec 2026, EVAA 1D)
+function divMarkList(divs,T,cReg,cHid){return (divs||[]).map(d=>({time:T[d.at],position:d.dir<0?'aboveBar':'belowBar',color:d.kind==='hidden'?cHid:cReg,shape:'circle',text:d.kind==='hidden'?'HDiv':'Div'})).filter(m=>m.time!=null)}
 /* Stop-hunts (owner request, 5 Nov 2026; information only), also called swing failures: a candle trades past an earlier
    swing high (or low; 5 candles each side) from the last 60 candles that no candle had closed beyond, by at least 0.15 ATR, then closes back on the
    other side. Stops resting past that swing were likely triggered and the break failed: a bearish hunt above a high, a bullish
@@ -4006,7 +4009,7 @@ function draw(keep){
   const marks=[];
   if(S)for(let i=1;i<cs.length;i++){const a=S.st.dir[i-1],b=S.st.dir[i];if(a!=null&&b!=null&&a!==b)marks.push(b>0?{time:T[i],position:'belowBar',color:up,shape:'arrowUp',text:'B'}:{time:T[i],position:'aboveBar',color:dn,shape:'arrowDown',text:'S'})}
   current.marks=marks;
-  current.divMarks=(divs||[]).map(d=>({time:T[d.b.i],position:d.dir<0?'aboveBar':'belowBar',color:css(d.kind==='hidden'?'--c2':'--c3'),shape:'circle',text:d.kind==='hidden'?'HDiv':'Div'})).filter(m=>m.time!=null);
+  current.divMarks=divMarkList(divs,T,css('--c3'),css('--c2'));
   current.huntMarks=(hunts||[]).map(h=>({time:T[h.i],position:h.dir<0?'aboveBar':'belowBar',color:css('--accent'),shape:h.dir<0?'arrowDown':'arrowUp',text:'Hunt'})).filter(m=>m.time!=null);
   // stretched / blow-off risk: the first closed candle of each stretched run (information only)
   current.strMarks=[];try{if(S){const n=cs.length;let prev=0;for(let i=Math.max(50,n-300);i<n-1;i++){const st=stretchStatus(cs,S,i),on=st&&st.level?st.dir:0;
@@ -4334,11 +4337,13 @@ function divHTML(){
   if(!current.divTf)return `<h3>RSI divergence</h3><p class="note">Shown on 1H, 4H, 1D and 1W candles, where it is less noisy. Switch to one of those to see it.</p>`;
   const d=divAt(current.divs||[],n-1,20),bt_=bt.data&&bt.data.lab&&bt.data.lab.div;
   const when=i=>esc(new Date(cs[i].time*1000).toLocaleString('en-US',{month:'short',day:'numeric',hour:tf==='1d'?undefined:'numeric'}));
+  // when it became known: DIV_K candles after the swing high/low (the chart mark sits on that candle, owner request 10 Dec 2026)
+  const spot=x=>` Spotted on ${when(x.at)}, ${DIV_K} candles after the ${x.dir<0?'high':'low'} (the mark sits on that candle), ${n-1-x.at?plural(n-1-x.at,'candle')+' ago':'on the latest candle'}.`;
   const head=d?(d.dir<0?`<b class="down">Bearish divergence</b> on ${L}: price made a <b>higher high</b> (${fmtUsd(d.a.p)} on ${when(d.a.i)} → ${fmtUsd(d.b.p)} on ${when(d.b.i)}) but RSI 12 made a <b>lower high</b> (${Math.round(d.a.r)} → ${Math.round(d.b.r)}). The up-move may be losing strength.`
     :`<b class="up">Bullish divergence</b> on ${L}: price made a <b>lower low</b> (${fmtUsd(d.a.p)} on ${when(d.a.i)} → ${fmtUsd(d.b.p)} on ${when(d.b.i)}) but RSI 12 made a <b>higher low</b> (${Math.round(d.a.r)} → ${Math.round(d.b.r)}). The down-move may be losing strength.`)
-    +` Confirmed ${plural(n-1-d.at,'candle')} ago.`:`No divergence in the last 20 ${L} candles. Purple "Div" marks on the chart show past ones.`;
+    +spot(d):`No divergence in the last 20 ${L} candles. Purple "Div" marks on the chart show past ones, each on the candle where it was spotted.`;
   const h=divAt(current.divs||[],n-1,20,'hidden'),hl=h?`<p class="big">${h.dir>0?`<b class="up">Hidden bullish divergence</b> on ${L}: in an uptrend, price made a <b>higher low</b> (${fmtUsd(h.a.p)} → ${fmtUsd(h.b.p)}) while RSI 12 made a <b>lower low</b> (${Math.round(h.a.r)} → ${Math.round(h.b.r)}). Pullbacks like this often end with the uptrend carrying on.`
-    :`<b class="down">Hidden bearish divergence</b> on ${L}: in a downtrend, price made a <b>lower high</b> (${fmtUsd(h.a.p)} → ${fmtUsd(h.b.p)}) while RSI 12 made a <b>higher high</b> (${Math.round(h.a.r)} → ${Math.round(h.b.r)}). Bounces like this often end with the downtrend carrying on.`} Confirmed ${plural(n-1-h.at,'candle')} ago (blue "HDiv" mark).</p>`:'';
+    :`<b class="down">Hidden bearish divergence</b> on ${L}: in a downtrend, price made a <b>lower high</b> (${fmtUsd(h.a.p)} → ${fmtUsd(h.b.p)}) while RSI 12 made a <b>higher high</b> (${Math.round(h.a.r)} → ${Math.round(h.b.r)}). Bounces like this often end with the downtrend carrying on.`}${spot(h)}</p>`:'';
   const L2=bt.data&&bt.data.lab,hs=L2&&L2.hdiv&&L2.hdiv[tf],ls=L2&&L2.divlvl&&L2.divlvl[tf];
   const ev2=(hs&&hs.n>=30?`<p class="note">Hidden divergences: price moved 1 ATR their way first <b>${fmtP(hs.turn)}</b> of ${hs.n.toLocaleString()} times.</p>`:'')+(ls&&ls.n>=30?`<p class="note">Regular divergences that formed <b>at a support or resistance level</b>: <b>${fmtP(ls.turn)}</b> of ${ls.n.toLocaleString()} times.</p>`:'');
   const ev=bt_&&bt_[tf]&&bt_[tf].n>=30?`<p class="note">Nightly backtest (Gate, ${L}): after ${bt_[tf].n.toLocaleString()} past divergences, price moved 1 ATR their way before 1 ATR against <b>${fmtP(bt_[tf].turn)}</b> of the time (50% would be a coin flip).</p>`:'';
@@ -4347,7 +4352,7 @@ function divHTML(){
       <li>A divergence is when price and RSI disagree. If price pushes to a new high but RSI (momentum) peaks lower, buyers are pushing with less force: a <b>bearish</b> divergence. The mirror image at lows is <b>bullish</b>.</li>
       <li><b>Hidden</b> divergence (blue "HDiv") is the trend-continuation version: in an uptrend, a pullback makes a higher low in price but a lower low in RSI, which often means the pullback is done. Only shown when price is on the trend's side of its 50-candle average.</li>
       <li>It's a warning, not a reversal signal: in strong trends, divergences often appear several times while price keeps going.</li>
-      <li>It can only be confirmed a few candles after the second swing, so the mark appears after the turn has started.</li>
+      <li>A swing high or low only counts once ${DIV_K} candles have closed beyond it, so a divergence is spotted ${DIV_K} candles after the second swing, and the mark sits on that candle, not on the top or bottom itself. After a sharp turn, price can already be well off the high (on 1D, ${DIV_K} days later) by the time the mark appears.</li>
       <li>Switch the marks off with the RSI divergence chip.</li></ul></details>`;
 }
 function huntHTML(){

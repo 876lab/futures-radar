@@ -683,6 +683,8 @@ async def main():
             for bad in ("undefined", "NaN"):
                 if bad in dv: problems.append(f"[{scheme}] divergence card shows '{bad}'")
             if scheme == "light": await pg.locator("#divBox").screenshot(path=os.path.join(OUT, "divergence.png"))
+            # the card says when the divergence was spotted (marks sit on that candle; placement checked in tests/engine.js)
+            if "divergence on" in dv and "candles after the" not in dv: problems.append(f"[{scheme}] chart 4H: divergence card doesn't say when it was spotted: {dv[:160]!r}")
             hb = await pg.inner_text("#huntBox") if await pg.is_visible("#huntBox") else ""
             if "Stop-hunts" not in hb or "4H candles" not in hb or "What is a stop-hunt?" not in hb or not await pg.locator('#toggles [data-ind="hunt"]').count(): problems.append(f"[{scheme}] chart 4H: stop-hunt card or chip wrong: {hb[:120]!r}")
             for bad in ("undefined", "NaN", "Infinity"):

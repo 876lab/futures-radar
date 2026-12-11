@@ -359,6 +359,20 @@ f=fvgZones(up.slice(0,13),2);ok(f&&f.bull.length===0,'fvg: candle 3 must be clos
 ok(fvgZones(up.slice(0,3),2)===null&&fvgZones(up,0)===null,'fvg: too few candles or no ATR');
 const g=fvgZones(up.concat(dn.slice(10).map((k,i)=>({...k,time:(15+i)*3600}))),2),h=fvgHTML(g,'1h',null,{top:106,bot:101});
 ok(/Fair value gaps/.test(h)&&/lines up with the box/.test(h)&&!/undefined|NaN/.test(h),'fvg: card text');}
+// stretched / blow-off risk and unusual activity (owner request 10 Dec 2026)
+{const mk=f=>{const cs=[];let p=100;for(let i=0;i<120;i++){const k=f(i,p);cs.push({time:i*3600,open:p,high:Math.max(p,k.c)+(k.wu||0.2),low:Math.min(p,k.c)-0.2,close:k.c,volume:k.v||100});p=k.c}return cs};
+const flat=mk((i,p)=>({c:100+(i%2?0.3:-0.3)}));
+let S=computeSeries(flat),st=stretchStatus(flat,S,119);ok(st&&!st.level&&Math.abs(st.atrs)<2,'stretch: a flat market is not stretched ('+(st&&st.atrs.toFixed(2))+')');
+const run=mk((i,p)=>i<100?{c:100+(i%2?0.3:-0.3)}:{c:p*1.06});S=computeSeries(run);st=stretchStatus(run,S,119);
+ok(st&&st.dir===1&&st.level==='blowoff'&&st.atrs>=4&&st.r6>=85,'stretch: a 20-candle straight run is blow-off risk ('+(st&&[st.atrs.toFixed(1),Math.round(st.r6)])+')');
+const drop=mk((i,p)=>i<100?{c:100+(i%2?0.3:-0.3)}:{c:p*0.95});S=computeSeries(drop);st=stretchStatus(drop,S,119);ok(st&&st.dir===-1&&st.level,'stretch: a straight drop is stretched down');
+const clx=mk((i,p)=>i<100?{c:100+(i%2?0.3:-0.3)}:i<119?{c:p*1.012}:{c:p*1.005,wu:6,v:5000});S=computeSeries(clx);st=stretchStatus(clx,S,119);
+ok(st&&st.climax&&st.climax.j===119,'stretch: record volume with a long upper wick is a climax candle');
+ok(stretchStatus(flat,S,10)===null&&stretchStatus(null,S,5)===null,'stretch: too early or no data');
+const spk=mk((i,p)=>i<119?{c:100+(i%2?0.3:-0.3)}:{c:103,v:900});S=computeSeries(spk);let u=unusualStatus(spk,S,119);
+ok(u&&u.flag&&u.brk===1&&u.vr>=8&&u.tight&&u.dir===1,'unusual: 9x volume closing above the 2-day high out of a tight range '+JSON.stringify(u&&[u.vr,u.brk,u.tight]));
+const quiet=mk((i,p)=>i<119?{c:100+(i%2?0.3:-0.3)}:{c:103,v:120});S=computeSeries(quiet);u=unusualStatus(quiet,S,119);ok(u&&!u.flag&&u.sudden,'unusual: a big candle on normal volume is a sudden move, not a spike');
+const noise=mk((i,p)=>i<119?{c:100+(i%2?0.3:-0.3)}:{c:100.1,v:900});S=computeSeries(noise);u=unusualStatus(noise,S,119);ok(u&&!u.flag&&!u.sudden,'unusual: volume alone without a breakout or big candle is not flagged');}
 // Bitcoin bottom conditions (owner request 6 Dec 2026): stretches under the realized price and the six checks
 {const D=86400,rows=[];const add=(n,f)=>{for(let i=0;i<n;i++)rows.push({t:rows.length*D,p:f(i),rp:100})};
 add(10,()=>110);add(20,i=>100-i);add(10,()=>105);add(5,()=>90);add(40,()=>120);add(3,()=>95);

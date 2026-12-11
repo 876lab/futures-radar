@@ -2,6 +2,14 @@
 
 Newest first. Plain-language summaries also go into `changes.json`, which the app shows under **What's new**.
 
+## 2026-12-11 (owner session): Stretched / blow-off risk warning and the Unusual tab
+- **Stretched / blow-off risk** (owner request after the EVAA pump and crash): new card on the chart screen, shown only when the last closed candle on 15m, 1H, 4H or 1D is stretched, with a strip of all four candle sizes (ATRs from the 20-candle average and RSI 6). Stretched = 3+ ATR from the EMA 20 with RSI 6 at 80+ (20 or less for drops); blow-off risk = 4+ ATR with RSI 6 at 85+, or stretched plus a climax candle (the biggest volume of the last 50 candles with a wick against the move over half its range) in the last 3. New "Stretched" chip with marks on the first closed candle of each stretched run. Descriptive wording; information only, no rule change.
+- **Unusual tab** (Markets): the busiest markets' closed 1-hour candles, re-read every 10 minutes. "Volume spikes": 3×+ the 20-candle average volume together with a close past the 48-candle high/low (noted when that range was a tight 8 ATR or less) or a 2+ ATR candle, in the last 3 closed hours; "Sudden moves": 2.5+ ATR candles without a spike. Replaces the old roadmap idea of a scanner inside Hot.
+- New pure `stretchStatus` and `unusualStatus`; 8 engine tests (flat market, straight run = blow-off risk, straight drop, climax candle, too little data, a spike breaking out of a tight range, a big candle on normal volume, volume without a breakout).
+- Nightly lab (`scripts/backtest.js`, 15m/1H/4H): `lab.str` / `lab.strDn` (first stretched candle; did price move 1 ATR back toward the average first) and `lab.act` (spikes, at most one per 6 candles; did price move 1 ATR the spike's way first), against random candles. The card and the tab show these once there are 30+ cases.
+- Browser test: Unusual tab sections, Stretched chip, stretched card text when it shows.
+- Not done yet (roadmap follow-up): open-interest jumps from the server in the Unusual tab, a Setups line.
+
 ## 2026-12-06 (owner session): Bitcoin bottom conditions card
 - News page: new **Bitcoin bottom conditions** card under the Crypto cycle gauge: "N of 6 met" with dots, the live Bitcoin price vs its **realized price** (% below/above, days below in a row), a bar comparing today's depth with the deepest point of past stretches under the realized price, the six checks with their values, and a table of past stretches (start, days below, deepest). Wording: conditions seen near past cycle lows, not a prediction. Information only.
 - Checks (new pure `bottomChecks`, `rpEpisodes`): price under the realized price; Mayer multiple under 0.8; price at or under 1.05× the 200-week average; weekly RSI 14 under 30; Fear & Greed 20 or lower 7 days running; average funding of the 30 busiest USDT perpetuals negative (Gate, Bybit and Binance where reachable).

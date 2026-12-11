@@ -184,6 +184,15 @@ function signalStats(cs, S, divs, tf, hunts) {
   for (let i = SIM_WARM; i < cs.length - 1; i++) { const a = S.st.dir[i - 1], b = S.st.dir[i], A = S.at[i]; if (!(A > 0)) continue;
     if (a != null && b != null && a !== b) add('flip', firstTouch(cs, i, b, A));
     if (i % 7 === 0) { add('base', firstTouch(cs, i, 1, A)); add('base', firstTouch(cs, i, -1, A)); } }
+  // stretched / blow-off risk (owner request 10 Dec 2026): the first closed candle of each stretched run; "the right way" is a
+  // turn back toward the average (down after stretched up). Unusual activity: a 3x volume spike with a breakout or a 2+ ATR
+  // candle, at most one per 6 candles; "the right way" is the spike's direction. Same 1 ATR first-touch test.
+  for (const k of ['str', 'strDn', 'act']) g[k] = g[k] || [0, 0];
+  let prev = 0, lastAct = -99;
+  for (let i = Math.max(SIM_WARM, 51); i < cs.length - 1; i++) { const A = S.at[i]; if (!(A > 0)) continue;
+    const st = stretchStatus(cs, S, i), on = st && st.level ? st.dir : 0;
+    if (on && on !== prev) add(on > 0 ? 'str' : 'strDn', firstTouch(cs, i, -on, A)); prev = on;
+    if (i - lastAct >= 6) { const u = unusualStatus(cs, S, i); if (u && u.flag) { add('act', firstTouch(cs, i, u.dir, A)); lastAct = i; } } }
 }
 // market light (Bitcoin daily, last finished day; no Fear & Greed or cycle score here) for the regime filter
 let LIGHT_T = [], LIGHT_K = [];
@@ -207,9 +216,9 @@ function labReport(trades, mid) {
     for (const ek of Object.keys(LAB_EXITS)) { if (ek !== 'base' && !(ek === 'mk' || ek === 'pb' || (['trail', 'h48'].includes(ek) && fk === 'Confirmed, skip weekends') || ['All setups', 'Confirmed setups (what Setups shows)', '1H and 4H, confirmed', '4H only, confirmed'].includes(fk))) continue;
       const a = st(tr, ek), o = st(older, ek), w = st(newer, ek); if (!a) continue;
       rows.push({ f: fk, e: LAB_EXITS[ek], n: a.n, avgR: a.avgR, win: a.win, older: o && o.avgR, newer: w && w.avgR, nOld: o ? o.n : 0, nNew: w ? w.n : 0 }); } }
-  const div = {}, flip = {}, base = {}, hdiv = {}, hunt = {}, divlvl = {}, combo = {}, wave = {}, waveUp = {}, waveDn = {};
+  const div = {}, flip = {}, base = {}, hdiv = {}, hunt = {}, divlvl = {}, combo = {}, wave = {}, waveUp = {}, waveDn = {}, str = {}, strDn = {}, act = {};
   for (const tf in SIG) { const g = SIG[tf], r = x => x[1] ? { n: x[1], turn: +(x[0] / x[1]).toFixed(4) } : null; div[tf] = r(g.div); flip[tf] = r(g.flip); base[tf] = r(g.base);
-    hdiv[tf] = r(g.hdiv); hunt[tf] = r(g.hunt); divlvl[tf] = r(g.divlvl); combo[tf] = r(g.combo); if (g.wave) { wave[tf] = r(g.wave); waveUp[tf] = r(g.waveUp); waveDn[tf] = r(g.waveDn); } }
+    hdiv[tf] = r(g.hdiv); hunt[tf] = r(g.hunt); divlvl[tf] = r(g.divlvl); combo[tf] = r(g.combo); if (g.str) { str[tf] = r(g.str); strDn[tf] = r(g.strDn); act[tf] = r(g.act); } if (g.wave) { wave[tf] = r(g.wave); waveUp[tf] = r(g.waveUp); waveDn[tf] = r(g.waveDn); } }
   const conf = trades.filter(t => t.confirmed), pbFill = conf.length ? +(conf.filter(t => t.lab.pb != null).length / conf.length).toFixed(4) : null;
   const D = DAY_TR.filter(t => t.confirmed).sort((a, b) => a.t0 - b.t0), day = D.length ? { n: D.length, avgR: +(D.reduce((a, t) => a + t.r, 0) / D.length).toFixed(4), win: +(D.filter(t => t.r > 0).length / D.length).toFixed(4),
     older: null, newer: null } : null;
@@ -220,7 +229,7 @@ function labReport(trades, mid) {
   const holds = H => { const o = {}; for (const k in H) { o[k] = {}; for (const h of WAVE_HOLD) o[k][h] = holdStat(H[k][h], k === 'dn' ? -1 : 1); } return o; };
   const waveHold = holds(WAVE_H), waveHold4h = holds(WAVE_H4), waveHold1h = holds(WAVE_H1);
   const bubbleHold = {}; for (const k in BUB_H) { bubbleHold[k] = {}; for (const h of WAVE_HOLD) bubbleHold[k][h] = holdStat(BUB_H[k][h] || [], 1); }
-  return { pbFill, rows, div, flip, base, hdiv, hunt, divlvl, combo, wave, waveUp, waveDn, waveHold, waveHold4h, waveHold1h, bubbleHold, breakout, divGroup: group(trades.filter(t => t.tf !== '15m'), t => ({ with: 'Divergence agrees', against: 'Divergence against', none: 'No recent divergence' })[t.div], ['Divergence agrees', 'No recent divergence', 'Divergence against']) };
+  return { str, strDn, act, pbFill, rows, div, flip, base, hdiv, hunt, divlvl, combo, wave, waveUp, waveDn, waveHold, waveHold4h, waveHold1h, bubbleHold, breakout, divGroup: group(trades.filter(t => t.tf !== '15m'), t => ({ with: 'Divergence agrees', against: 'Divergence against', none: 'No recent divergence' })[t.div], ['Divergence agrees', 'No recent divergence', 'Divergence against']) };
 }
 const SESSION = h => h < 8 ? 'Asia (0–8 UTC)' : h < 13 ? 'London (8–13 UTC)' : h < 21 ? 'New York (13–21 UTC)' : 'Late (21–24 UTC)';
 const WDAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -331,7 +340,7 @@ async function main() {
   const L = rep.lab, best = [...L.rows].filter(r => r.n >= 200 && r.older != null && r.newer != null).sort((a, b) => Math.min(b.older, b.newer) - Math.min(a.older, a.newer)).slice(0, 6);
   console.log('lab (best on both halves): ' + best.map(r => r.f + ' + ' + r.e + ': n ' + r.n + ', avg ' + r.avgR + 'R (older ' + r.older + ', newer ' + r.newer + ')').join(' | '));
   console.log('lab round 2: pullback fill rate ' + L.pbFill + '; ' + L.rows.filter(r => /Pullback|Trail|48 candles|1D|light|1D trend/.test(r.e + r.f)).map(r => r.f + ' + ' + r.e + ': n ' + r.n + ', ' + r.avgR + 'R (' + r.older + ' / ' + r.newer + ')').join(' | '));
-  console.log('lab signals: ' + Object.keys(L.div).map(tf => tf + ': ' + ['div', 'divlvl', 'hdiv', 'hunt', 'combo', 'flip', 'base'].map(k => k + ' ' + (L[k][tf] ? Math.round(L[k][tf].turn * 1000) / 10 + '% of ' + L[k][tf].n : '—')).join(', ')).join(' | '));
+  console.log('lab signals: ' + Object.keys(L.div).map(tf => tf + ': ' + ['div', 'divlvl', 'hdiv', 'hunt', 'combo', 'flip', 'str', 'strDn', 'act', 'base'].map(k => k + ' ' + (L[k][tf] ? Math.round(L[k][tf].turn * 1000) / 10 + '% of ' + L[k][tf].n : '—')).join(', ')).join(' | '));
   console.log('lab at entry: ' + L.rows.filter(r => /hidden|stop-hunt/.test(r.f) && r.e === "Today's stop and targets").map(r => r.f + ': n ' + r.n + ', ' + r.avgR + 'R (' + r.older + ' / ' + r.newer + ')').join(' | '));
   for (const tf of ['1d', '4h', '1h']) {
     console.log('lab wave (' + tf + '): ' + ['wave', 'waveUp', 'waveDn', 'base'].map(k => k + ' ' + (L[k] && L[k][tf] ? Math.round(L[k][tf].turn * 1000) / 10 + '% of ' + L[k][tf].n : '—')).join(', '));

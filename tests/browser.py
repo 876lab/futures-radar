@@ -490,6 +490,14 @@ async def main():
                 if bad in txt: problems.append(f"[{scheme}] breakout tab: shows '{bad}'")
             print(f"  note: [{scheme}] breakout tab shows {await pg.locator('#listArea .r-note').count()} markets on sample data")
             if scheme == "dark": await pg.screenshot(path=os.path.join(OUT, "breakout.png"))
+            # unusual activity tab (owner request 10 Dec 2026): volume spikes and sudden moves on 1-hour candles
+            await pg.click('[data-cat="act"]'); await pg.wait_for_timeout(2500)
+            txt = await pg.inner_text("#listArea")
+            if "Volume spikes" not in txt or "Sudden moves" not in txt: problems.append(f"[{scheme}] unusual tab: sections missing: {txt[:120]!r}")
+            for bad in ("undefined", "NaN", "Infinity", "null"):
+                if bad in txt: problems.append(f"[{scheme}] unusual tab: shows '{bad}'")
+            print(f"  note: [{scheme}] unusual tab shows {await pg.locator('#listArea .r-note').count()} markets on sample data")
+            if scheme == "dark": await pg.screenshot(path=os.path.join(OUT, "unusual.png"))
             await pg.click('[data-cat="wave"]'); await pg.wait_for_timeout(300)
             await pg.click('[data-cat="hot"]'); await pg.wait_for_timeout(300)
             await pg.click("#openSettings"); await pg.wait_for_timeout(500)
@@ -606,6 +614,13 @@ async def main():
             if scheme == "dark" and fvt:
                 try: await pg.locator("#fvgBox").screenshot(path=os.path.join(OUT, "fvg.png"), timeout=5000)
                 except Exception as e: print(f"  note: fair value gap screenshot skipped ({type(e).__name__})")
+            # stretched / blow-off risk (owner request 10 Dec 2026): chip present; card text sane when it shows
+            if not await pg.locator('[data-ind="str"]').count(): problems.append(f"[{scheme}] chart: Stretched chip missing")
+            stt = await pg.inner_text("#strBox") if await pg.is_visible("#strBox") else ""
+            if stt and ("ATR" not in stt or "RSI6" not in stt): problems.append(f"[{scheme}] chart: stretched card wrong: {stt[:120]!r}")
+            for bad in ("undefined", "NaN", "Infinity", "null"):
+                if bad in stt: problems.append(f"[{scheme}] stretched card shows '{bad}'")
+            if not stt: print(f"  note: [{scheme}] the test market isn't stretched on any candle size")
             # estimated liquidation levels (owner request 13 Nov 2026): card from (sample) open interest, amber bands, chip switches them
             if not await pg.locator('[data-ind="liq"]').count(): problems.append(f"[{scheme}] chart: Liquidation levels chip missing")
             try: await pg.wait_for_selector("#liqBox:not([hidden])", timeout=8000)

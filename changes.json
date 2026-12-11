@@ -1,4 +1,10 @@
 [
+  {"date": "2026-12-11", "title": "Stretched warning and the Unusual tab", "items": [
+    "Charts now warn when price is very stretched: far above (or below) its 20-candle average with RSI very high (or low). A strip shows which candle sizes are stretched at once, and a Stretched chip marks past stretched runs on the chart.",
+    "\"Blow-off risk\" shows when it's extreme or when a climax candle appears (record volume with a long wick). Runs this steep often end abruptly; nobody can time the top.",
+    "New Unusual tab on Markets: busy markets where the last few 1-hour candles traded 3× their usual volume while breaking out, plus sudden big 1-hour candles. Most spikes fade.",
+    "The nightly backtest now measures both, so you'll see how often they were followed by a turn or kept going."
+  ]},
   {"date": "2026-12-06", "title": "Bitcoin bottom conditions", "items": [
     "New card on the News page: how many of six conditions seen near past Bitcoin cycle lows are true right now, shown as \"N of 6 met\".",
     "It shows how far Bitcoin is below or above its realized price (roughly what all holders paid on average), live, and how deep past drops below it went: about 45% in 2015, 31% in 2018 and 22% in 2022.",

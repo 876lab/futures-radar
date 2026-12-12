@@ -1,0 +1,1 @@
+{"v": 1, "updated": 1797107061, "host": "Futures-radar", "python": "3.12.3", "checks": [{"name": "Binance", "ok": true, "code": 200, "ms": 237}, {"name": "Bybit", "ok": true, "code": 200, "ms": 189}, {"name": "Gate", "ok": true, "code": 200, "ms": 438}, {"name": "SEC", "ok": false, "code": 403, "ms": 420}]}

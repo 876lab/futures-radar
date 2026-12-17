@@ -558,6 +558,29 @@ T[0].r1h='long';T[1].r1h='long';s=tradeStats(T);ok(s.r1h.length===2&&s.r1h[0].k=
 let cl=cleanTrades([null,{root:'BTC',side:'long',pnl:5,t1:1e12,t0:2e12,fee:-1,r1h:7},{root:'X',side:'up',pnl:1,t1:1},{root:'Y',side:'short',pnl:'5',t1:1},'x']);
 ok(cl.length===1&&cl[0].t0===null&&cl[0].fee===1&&cl[0].r1h===undefined&&cleanTrades('junk').length===0,'saved trades cleaned');}
 const st=simStats([],2);ok(st.n===0,'empty stats');
+// Bonds & dollar card (owner request 17 Dec 2026): changes, headwind/tailwind, measured link with Bitcoin, cleaning
+{const D=86400,d0=1790000000-1790000000%D,days=[];for(let k=0;k<70;k++)days.push(d0+k*D);
+const yh=days.map((d,k)=>[d,4.0,4.5+k*0.01]),dh=days.map((d,k)=>[d,100+k*0.1]);
+// Bitcoin falls 2% on days the dollar rises and rises 1% otherwise; yields rise every day
+let b=50000;const bt=days.map((d,k)=>{if(k)b*=k%2?0.98:1.01;return [d,b]});const dh2=days.map((d,k)=>[d,100*(1+(k%2?0.005:-0.004))**1]);
+let dv=100;const dx=days.map((d,k)=>{if(k)dv*=k%2?1.005:0.996;return [d,dv]});
+const R=macroRead({y:{src:'Treasury',hist:yh},dxy:{src:'ECB',hist:dx},btc:bt});
+ok(Math.abs(R.y.y10-(4.5+69*0.01))<1e-9&&Math.abs(R.y.month-0.2)<1e-9&&Math.abs(R.y.day-0.01)<1e-9&&Math.abs(R.y.gap-(R.y.y10-4))<1e-9&&R.y.hist.length===60,'macro: 10-year level, day and 20-day change, gap');
+ok(R.sy===1&&R.press===R.sy+R.sd,'macro: 10-year up 0.2 points in a month counts as rising');
+ok(R.corrD&&R.corrD.n===60&&R.corrD.r<-0.99,'macro: Bitcoin falling on dollar-up days gives a strong negative link ('+(R.corrD&&R.corrD.r)+')');
+ok(/fall on days the dollar rose/.test(corrWords(R.corrD,'the dollar'))&&/no clear link/.test(corrWords({r:0.05,n:60},'x'))&&/a weak link/.test(corrWords({r:0.2,n:60},'x'))&&corrWords(null,'x')==='','macro: link in words');
+const up=macroRead({y:{hist:yh},dxy:{hist:dh.map(h=>[h[0],h[1]])},btc:[]});ok(up.press===2&&!up.corrY&&!up.corrD,'macro: both rising = headwind (2); no Bitcoin data, no link shown');
+const dn=macroRead({y:{hist:yh.map(h=>[h[0],h[1],9-h[2]])},dxy:{hist:dh.map(h=>[h[0],300-h[1]])},btc:[]});ok(dn.press===-2,'macro: both falling = tailwind (-2)');
+ok(pearson([1,2,3],[2,4,6])>0.999&&pearson([1,1,1],[1,2,3])===null&&pearson([1],[1])===null,'pearson: perfect, flat and too short');
+const pm=pairedMoves([[1,100],[2,110],[4,121]],[[1,10],[2,11],[3,12],[4,10]],true,60);ok(pm.x.length===2&&Math.abs(pm.x[0]-10)<1e-9&&Math.abs(pm.y[1]+9.0909)<1e-3,'paired moves: only days both have, missing day skipped');
+ok(macroRead({y:{hist:yh.slice(0,1)},dxy:null,btc:[]}).y===undefined&&macroRead(null)===null,'macro: one day only shows nothing');
+const h=macroHTML({y:{src:'Treasury',hist:yh},dxy:{src:'ECB',hist:dx},btc:bt});ok(/Bonds &amp; dollar/.test(h)&&/US 10-year yield/.test(h)&&/Dollar index/.test(h)&&/Headwind|tailwind|Neutral/i.test(h)&&!/NaN|undefined|Infinity/.test(h),'macro card text without NaN');
+ok(macroHTML(null)===''&&macroHTML({y:null,dxy:null,btc:[]})==='','macro card hidden without data');
+const cm=cleanNews({items:[],macro:{y:{src:'Treasury',hist:[[3,4,5],[1,4.1,4.6],['x',1,1],[2,99,4]]},dxy:{hist:[[1,'99'],[2,101]]},btc:[[1,-5],[2,60000]]}}).macro;
+ok(cm.y.hist.length===2&&cm.y.hist[0][0]===1&&cm.dxy.hist.length===1&&cm.btc.length===1,'macro cleaning: junk rows dropped, sorted by date');
+ok(sgnFix(0.001,2)==='0.00'&&sgnFix(-0.004,2)==='0.00'&&sgnFix(0.15,2)==='+0.15'&&sgnFix(-0.2,1)==='−0.2','macro: signs only on numbers that show as non-zero');
+{const yy=Array.from({length:21},(_,k)=>[k,4,4.5+k*0.0074995]),dd=Array.from({length:21},(_,k)=>[k,100]);ok(macroRead({y:{hist:yy},dxy:{hist:dd},btc:[]}).sy===1,'macro: a change shown as +0.15 counts as rising')}
+ok(cleanNews({items:[]}).macro===null,'macro cleaning: older news files without it still read');}
 ok(n>50,'backtest produced too few trades: '+n);
 console.log('engine tests: '+pass+' passed, '+fail+' failed ('+n+' simulated trades in '+(Date.now()-t0)+' ms)');
 if(fail)process.exit(1);

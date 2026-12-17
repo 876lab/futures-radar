@@ -1,4 +1,10 @@
 [
+  {"date": "2026-12-17", "title": "Bonds & dollar on the News page", "items": [
+    "New card on the News page: US 10-year and 2-year bond yields and the dollar index (DXY), with today's and this month's change and small charts.",
+    "A one-line read of the month: \"Headwind for crypto\" when yields and the dollar both rose, \"Tailwind\" when both fell. Rising yields and a stronger dollar usually mean tighter money, which has tended to weigh on crypto (as in 2022).",
+    "It also shows how closely Bitcoin actually moved with them over the last 60 trading days, because the link comes and goes. It's background, not a trading signal.",
+    "Nothing about the chart reading, entry, stop or targets changed."
+  ]},
   {"date": "2026-12-11", "title": "Divergence marks where they appeared", "items": [
     "The purple Div and blue HDiv marks now sit on the candle where the divergence was actually spotted, 3 candles after the high or low, not on the top itself. On EVAA 1D the mark used to sit on the $20 top although it only showed up days later, after the crash.",
     "The divergence card now says \"Spotted on Dec 7, 3 candles after the high\" (for example) so you can see how late it came.",

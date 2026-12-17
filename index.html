@@ -579,6 +579,10 @@ details.more[open]>summary::after{content:"−"}
 .vix-k{position:relative;height:14px;font-size:10.5px;color:var(--muted);margin-top:-4px} .vix-k span{position:absolute;transform:translateX(-50%);white-space:nowrap} .vix-k span:first-child{transform:none} .vix-k span:last-child{transform:translateX(-100%)}
 .vix-sp{width:100%;height:40px;display:block} .vix-sp polyline{fill:none;stroke:var(--c2);stroke-width:1.6;vector-effect:non-scaling-stroke} .vix-sp line{stroke:var(--line);stroke-dasharray:3 3;vector-effect:non-scaling-stroke}
 .vix .vix-src{font-size:11.5px}
+.mac .mac-press{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;margin:4px 0 6px} .mac .mac-press b{font-size:17px} .mac .mac-press span{font-size:12.5px;color:var(--muted)}
+.mac-rows{list-style:none;margin:0;padding:0} .mac-rows li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 10px;padding:6px 0;border-top:1px solid var(--line)} .mac-rows li:first-child{border-top:0}
+.mac-rows li>span{font-size:13px} .mac-rows li>b{font-size:14px;font-variant-numeric:tabular-nums;text-align:right} .mac-rows li>small{grid-column:1/-1;font-size:11.5px;color:var(--muted)} .mac-rows i{font-style:normal;font-weight:600}
+.mac-sps{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:6px 0} .mac-sp span{font-size:11px;color:var(--muted)} .mac-sp small{font-size:10.5px} .mac .vix-src{font-size:11.5px}
 .cal{padding:12px 14px;display:grid;gap:8px;align-content:start}
 .cal ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .cal li{display:grid;grid-template-columns:86px minmax(0,1fr);gap:10px;font-size:13px}
@@ -963,6 +967,7 @@ body::before{background:var(--glass);-webkit-backdrop-filter:blur(16px);backdrop
       <dt>Confirmed</dt><dd>A long or short setup is confirmed when at least one of the 4H and 1D trends points the same way and no delisting is scheduled or announced. In the first nightly backtest, setups that went against both bigger trends did worst. Liquidity and the 24-hour range are shown for context. Setups shows only confirmed setups unless you switch that off in Settings. Confirmed setups can still fail.</dd>
       <dt>Your trades</dt><dd>On the Simulator page, load your position history exported from Gate (CSV). You see your win rate, average win vs average loss, biggest loss, and breakdowns by side, coin, time of day, weekday and holding time. <b>Check what the chart said</b> shows what the 1H and 4H chart reading was when you opened each of your latest 40 trades. The file is read on this device and never uploaded; Remove my trades deletes it.</dd>
       <dt>Last night's backtest</dt><dd>Each night the app's own rules are replayed on the top 30 Gate markets (15m, 1H, 4H). The Simulator page shows how often confirmed and not-confirmed setups reached target 1, with a range for luck, and the chart reading shows the past win rate for setups like the one on screen. It needs at least 100 past trades before it shows a number. On 1H and 4H the live track record's number for the same kind of setups is shown under it (recorded every hour before the result was known, so it can't be tuned after the fact). Past results don't guarantee future ones.</dd>
+      <dt>Bonds &amp; dollar</dt><dd>On the News page: the US 10-year and 2-year government bond yields (the interest the US pays to borrow) and the dollar index (DXY: the dollar against the euro, yen, pound and three others). When yields and the dollar rise, money usually gets tighter and riskier assets like crypto tend to struggle; when both fall, it tends to help. "Headwind" or "tailwind" only describes the last month's direction, and the card shows how closely Bitcoin actually moved with them lately, because the link comes and goes. It never changes a setup.</dd>
       <dt>Crypto cycle gauge</dt><dd>On the News page (and a line on Setups): where Bitcoin sits in its roughly four-year cycle, from 0 (like past cycle lows) to 100 (like past cycle tops). It averages four price measures: price vs the 200-week average, the Mayer Multiple (price vs the 200-day average), the Pi Cycle lines and the distance from the all-time high, and shows the time since the last halving. Updated daily. It describes how today compares with past cycles; it doesn't predict the next move and doesn't change any setup.</dd>
       <dt>Fibonacci levels</dt><dd>Lines on the chart and a card under it, from the last main move (a swing of at least 3× the average candle range). Retracements (23.6%, 38.2%, 50%, 61.8%, 78.6%) show how much of the move price has given back; pullbacks in a trend often pause around 38.2–61.8%. Extensions (127.2%, 161.8%) are levels traders watch past the swing end after a breakout. They are zones, not exact prices, and don't change the chart reading. Switch them off with the Fibonacci chip above the chart.</dd>
       <dt>Order book</dt><dd>On each chart: how much money is waiting to buy and to sell within 1% and 2% of the price, the spread, and unusually large orders. A thin book means bigger spikes and worse stop fills. Large orders often come from automated market makers and can move or vanish in a second, so they are not reliable support or resistance.</dd>
@@ -1136,7 +1141,13 @@ function cleanNews(j){
   const sources=(Array.isArray(j.sources)?j.sources:[]).filter(x=>x&&typeof x==='object').slice(0,30).map(x=>({name:str(x.name,60),ok:x.ok===true,n:fin(x.n)?x.n:0,err:str(x.err,60)}));
   const x=j.vix,vok=v=>fin(v)&&v>0&&v<200,vix=x&&typeof x==='object'&&vok(x.v)?{v:x.v,d:fin(x.d)?x.d:0,prev:vok(x.prev)?x.prev:null,w:vok(x.w)?x.w:null,src:str(x.src,20),
     hist:(Array.isArray(x.hist)?x.hist:[]).slice(-60).filter(h=>Array.isArray(h)&&fin(h[0])&&vok(h[1])).map(h=>[h[0],h[1]])}:null;
-  return {v:j.v,updated:fin(j.updated)?j.updated:0,items,fng,vix,calendar,sources,delist};
+  // bonds & dollar (owner request, 17 Dec 2026): [date, 2-year, 10-year] yields, [date, dollar index], [date, Bitcoin close]
+  const mc=j.macro,okY=v=>fin(v)&&v>-5&&v<30,rows=(a,n,f)=>(Array.isArray(a)?a:[]).filter(h=>Array.isArray(h)&&fin(h[0])&&f(h)).slice(-n),srt=a=>a.sort((p,q)=>p[0]-q[0]);
+  const macro=mc&&typeof mc==='object'?{
+    y:mc.y&&typeof mc.y==='object'?{src:str(mc.y.src,20),hist:srt(rows(mc.y.hist,130,h=>okY(h[1])&&okY(h[2])).map(h=>[h[0],h[1],h[2]]))}:null,
+    dxy:mc.dxy&&typeof mc.dxy==='object'?{src:str(mc.dxy.src,20),hist:srt(rows(mc.dxy.hist,130,h=>fin(h[1])&&h[1]>50&&h[1]<200).map(h=>[h[0],h[1]]))}:null,
+    btc:srt(rows(mc.btc,140,h=>fin(h[1])&&h[1]>0).map(h=>[h[0],h[1]]))}:null;
+  return {v:j.v,updated:fin(j.updated)?j.updated:0,items,fng,vix,macro,calendar,sources,delist};
 }
 function fmtDur(sec){if(!(sec>0))return 'under a minute';const h=sec/3600;return h<1?Math.max(1,Math.round(sec/60))+' min':h<48?(h<10?+h.toFixed(1):Math.round(h))+' hour'+(h===1?'':'s'):Math.round(h/24)+' days'}
 function fmtMoney(v){return (v<0?'−$':'$')+Math.abs(v).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}
@@ -3185,6 +3196,57 @@ function vixHTML(x){
     ${sp}<p>Close on ${esc(day(x.d))}${x.w!=null?`; a week earlier ${x.w.toFixed(2)}`:''}. The stock market's "fear gauge": how much movement traders expect in the S&amp;P 500 over the next 30 days. Under 15 calm, 20–30 nervous, 30+ fear. When it jumps, stocks and crypto often fall together.</p>
     <p class="vix-src">Daily close from ${x.src==='FRED'?'Cboe via FRED':'Cboe'}; updated after the US close.</p></div>`;
 }
+/* Bonds & dollar (owner request, 17 Dec 2026; information only). US 2-year and 10-year Treasury yields and the dollar index
+   (ICE's DXY formula on the ECB's daily rates). Research: Fed tightening lowers crypto prices through risk appetite, like
+   stocks (IMF WP/23/163); Bitcoin moved against the 2-year yield in 63% of rolling 3-month spells since 2017 and against the
+   dollar in 75%, but daily links are weak (S&P Global, May 2023) and they come and go (Bitcoin rose with the dollar in Feb
+   2024 and Mar 2026). So the card shows the month's direction and the measured link, never a signal. */
+function pearson(a,b){const n=Math.min(a.length,b.length);if(n<3)return null;let ma=0,mb=0;for(let i=0;i<n;i++){ma+=a[i];mb+=b[i]}ma/=n;mb/=n;
+  let ab=0,aa=0,bb=0;for(let i=0;i<n;i++){const x=a[i]-ma,y=b[i]-mb;ab+=x*y;aa+=x*x;bb+=y*y}return aa>0&&bb>0?ab/Math.sqrt(aa*bb):null}
+// daily moves on the days both series have a value: x = Bitcoin % change, y = the other's change (% or points); the last n pairs
+function pairedMoves(btc,other,pct,n){const B=new Map(btc.map(h=>[h[0],h[1]])),D=other.filter(h=>B.has(h[0])),x=[],y=[];
+  for(let k=1;k<D.length;k++){const p=D[k-1],q=D[k];x.push((B.get(q[0])/B.get(p[0])-1)*100);y.push(pct?(q[1]/p[1]-1)*100:q[1]-p[1])}
+  return {x:x.slice(-n),y:y.slice(-n)}}
+const MAC_N=20,MAC_YT=0.15,MAC_DT=1;   // a month = 20 trading days; "rising" = 10-year up 0.15 points+, dollar up 1%+
+function macroRead(m){
+  if(!m)return null;const out={},back=(H,k)=>H.length>k?H[H.length-1-k]:null;
+  if(m.y&&m.y.hist.length>=2){const H=m.y.hist,L=H[H.length-1],d1=back(H,1),w=back(H,5),mo=back(H,MAC_N);
+    out.y={d:L[0],y2:L[1],y10:L[2],gap:L[2]-L[1],src:m.y.src,day:L[2]-d1[2],day2:L[1]-d1[1],week:w?L[2]-w[2]:null,month:mo?L[2]-mo[2]:null,month2:mo?L[1]-mo[1]:null,hist:H.slice(-60).map(h=>[h[0],h[2]])}}
+  if(m.dxy&&m.dxy.hist.length>=2){const H=m.dxy.hist,L=H[H.length-1],pc=r=>r?(L[1]/r[1]-1)*100:null;
+    out.dxy={d:L[0],v:L[1],src:m.dxy.src,day:pc(back(H,1)),week:pc(back(H,5)),month:pc(back(H,MAC_N)),hist:H.slice(-60)}}
+  if(out.y&&out.dxy&&out.y.month!=null&&out.dxy.month!=null){const ym=Math.round(out.y.month*100)/100,dm=Math.round(out.dxy.month*10)/10,sy=ym>=MAC_YT?1:ym<=-MAC_YT?-1:0,sd=dm>=MAC_DT?1:dm<=-MAC_DT?-1:0;/* as shown on the card (rounded) */out.press=sy+sd;out.sy=sy;out.sd=sd}
+  const btc=m.btc||[];
+  if(btc.length>=30){
+    if(m.y){const P=pairedMoves(btc,m.y.hist.map(h=>[h[0],h[2]]),false,60);if(P.x.length>=30)out.corrY={r:pearson(P.x,P.y),n:P.x.length}}
+    if(m.dxy){const P=pairedMoves(btc,m.dxy.hist,true,60);if(P.x.length>=30)out.corrD={r:pearson(P.x,P.y),n:P.x.length}}}
+  return out;
+}
+// a signed number as shown, without '+0.00' / '-0.00'
+function sgnFix(v,dp){const t=Math.abs(v).toFixed(dp);return +t===0?t:(v>0?'+':'−')+t}
+function corrWords(c,what){if(!c||c.r==null)return '';const r=c.r,a=Math.abs(r),rs=sgnFix(r,2);
+  return a<0.15?`no clear link with ${what} (${rs})`:`Bitcoin tended to ${r<0?'fall':'rise'} on days ${what} rose (${a<0.3?'a weak':'a clearer'} link, ${rs})`}
+const MAC_PRESS={2:['Headwind for crypto','var(--down)','yields and the dollar both rose this month'],1:['Slight headwind','var(--accent)','one of yields or the dollar rose this month'],
+  0:['Neutral','var(--muted)','yields and the dollar were flat or pulled opposite ways this month'],'-1':['Slight tailwind','var(--c2)','one of yields or the dollar fell this month'],'-2':['Tailwind for crypto','var(--up)','yields and the dollar both fell this month']};
+function macSpark(H,label,dp){if(!H||H.length<2)return '';const vs=H.map(h=>h[1]),mn=Math.min(...vs),mx=Math.max(...vs),sp=mx-mn||1,Y=v=>(38-(v-mn)/sp*34).toFixed(1),X=k=>(k/(H.length-1)*200).toFixed(1);
+  return `<div class="mac-sp"><span>${label} <small>${mn.toFixed(dp)}–${mx.toFixed(dp)}</small></span><svg class="vix-sp" viewBox="0 0 200 40" preserveAspectRatio="none" role="img" aria-label="${label} over the last ${H.length} trading days"><polyline points="${H.map((h,k)=>X(k)+','+Y(h[1])).join(' ')}"/></svg></div>`}
+function macroHTML(m){
+  const r=macroRead(m);if(!r||(!r.y&&!r.dxy))return '';
+  const day=t=>new Date(t*1000).toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'});
+  const tone=(v,dp)=>+Math.abs(v).toFixed(dp)===0?'':v>0?'down':'up',pt=v=>v==null?'':`<i class="${tone(v,2)}">${sgnFix(v,2)}</i>`,pp=v=>v==null?'':`<i class="${tone(v,1)}">${sgnFix(v,1)}%</i>`;
+  const P=r.press!=null?MAC_PRESS[r.press]:null,rows=[];
+  if(r.y){rows.push(`<li><span>US 10-year yield</span><b>${r.y.y10.toFixed(2)}%</b><small>${pt(r.y.day)} on the day${r.y.month!=null?` · ${pt(r.y.month)} in a month`:''}</small></li>`,
+    `<li><span>US 2-year yield</span><b>${r.y.y2.toFixed(2)}%</b><small>${pt(r.y.day2)} on the day${r.y.month2!=null?` · ${pt(r.y.month2)} in a month`:''}</small></li>`,
+    `<li><span>10-year minus 2-year</span><b>${sgnFix(r.y.gap,2)}</b><small>${r.y.gap<0?'inverted: short-term rates above long-term, often seen before slowdowns':'normal: long-term rates above short-term'}</small></li>`)}
+  if(r.dxy)rows.push(`<li><span>Dollar index (DXY)</span><b>${r.dxy.v.toFixed(2)}</b><small>${pp(r.dxy.day)} on the day${r.dxy.month!=null?` · ${pp(r.dxy.month)} in a month`:''}</small></li>`);
+  const cw=[corrWords(r.corrY,'the 10-year yield'),corrWords(r.corrD,'the dollar')].filter(Boolean),n=Math.max(r.corrY?r.corrY.n:0,r.corrD?r.corrD.n:0);
+  return `<div class="card fng mac"><span class="lab">Bonds &amp; dollar</span>
+    ${P?`<div class="mac-press"><b style="color:${P[1]}">${P[0]}</b><span>${P[2]}</span></div>`:''}
+    <ul class="mac-rows">${rows.join('')}</ul>
+    <div class="mac-sps">${r.y?macSpark(r.y.hist,'10-year yield, %',2):''}${r.dxy?macSpark(r.dxy.hist,'Dollar index',1):''}</div>
+    <p>Higher bond yields mean cash and bonds pay more, so money tends to leave riskier bets like crypto; a stronger dollar means tighter money around the world. Both rising together has usually weighed on crypto (as in 2022), both falling has helped. The link comes and goes, so read this as the background, not a timing signal.</p>
+    ${cw.length?`<p class="note">Last ${n} trading days: ${esc(cw.join('; '))}. 0 = no link, ±1 = always together.</p>`:''}
+    <p class="vix-src">${r.y?`Yields from ${r.y.src==='FRED'?'the US Treasury via FRED':'the US Treasury'} (${esc(day(r.y.d))})`:''}${r.y&&r.dxy?'; ':''}${r.dxy?`dollar index worked out from the ECB's daily rates with ICE's formula (${esc(day(r.dxy.d))}), so it can differ a little from the live DXY`:''}. Daily, updated after each release. "This month" = the last ${MAC_N} trading days.</p></div>`;
+}
 function calHTML(cal){
   const now=NOW()/1000,up=(cal||[]).filter(e=>e.d>=now-3600).slice(0,6);
   const when=d=>new Date(d*1000).toLocaleString([],{weekday:'short',hour:'numeric',minute:'2-digit'});
@@ -3244,7 +3306,7 @@ function renderNews(force){
     <div class="card cy" id="cyCard">${cycleCardHTML()}</div>
     <div class="card cy bt" id="btmCard">${bottomCardHTML()}</div>
     <div class="card cy fil" id="filCard">${filCardHTML()}</div>
-    <div class="ntop">${fngHTML(d.fng)}${vixHTML(d.vix)}${calHTML(d.calendar)}</div>
+    <div class="ntop">${fngHTML(d.fng)}${vixHTML(d.vix)}${macroHTML(d.macro)}${calHTML(d.calendar)}</div>
     <div class="opts">${NTOPICS.map(([k,l])=>`<button type="button" class="opt sm" data-ntopic="${k}" aria-pressed="${tp===k}">${l}</button>`).join('')}</div>
     <div class="nlist">${items.length?items.map(newsItemHTML).join(''):`<div class="empty">No headlines match${q?' your search':''}.</div>`}</div>
     ${xCard()}

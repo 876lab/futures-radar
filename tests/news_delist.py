@@ -29,6 +29,21 @@ check([v for _, v in fr] == [18.4, 20.1], "fred vix csv, '.' skipped")
 s = f.vix_summary(cb, "Cboe")
 check(s["v"] == 20.1 and s["prev"] == 21.75 and s["w"] is None and len(s["hist"]) == 3 and s["src"] == "Cboe", "vix summary")
 check(f.vix_summary(cb[:1], "Cboe") is None, "vix summary needs two closes")
+# Bonds & dollar: Treasury par yield CSV (columns by name, newest first), FRED fallback, ECB rates -> dollar index
+tr = f.parse_treasury_csv('Date,"1 Mo","1.5 Month","2 Mo","3 Mo","4 Mo","6 Mo","1 Yr","2 Yr","3 Yr","5 Yr","7 Yr","10 Yr","20 Yr","30 Yr"\n'
+                          '12/15/2026,4.30,4.34,4.39,4.39,4.49,4.58,4.67,4.67,4.66,4.66,4.73,4.84,5.27,5.24\n'
+                          '12/14/2026,4.29,4.34,4.39,4.39,4.50,4.58,4.69,4.72,4.70,4.70,4.76,4.86,5.28,5.24\nbad,row\n')
+check(tr == [(1797206400, 4.72, 4.86), (1797292800, 4.67, 4.84)], "treasury csv: 2-year and 10-year by column name, oldest first %r" % tr)
+check(f.parse_treasury_csv("Date,1 Mo\n12/15/2026,4.3\n") == [], "treasury csv without the columns gives nothing")
+check(f.parse_fred_csv("observation_date,DGS10\n2026-12-14,4.86\n2026-12-15,.\n") == {1797206400: 4.86}, "fred csv, '.' skipped")
+ecb = ('<gesmes:Envelope><Cube><Cube time="2026-12-11"><Cube currency="USD" rate="1.082"/><Cube currency="JPY" rate="174.42"/>'
+       '<Cube currency="GBP" rate="0.83505"/><Cube currency="CAD" rate="1.5524"/><Cube currency="SEK" rate="11.2785"/><Cube currency="CHF" rate="0.9297"/></Cube>'
+       '<Cube time="2026-12-10"><Cube currency="USD" rate="1.09"/></Cube></Cube></gesmes:Envelope>')
+dx = f.parse_ecb_xml(ecb)
+# hand check: 50.14348112 * 1.082^-0.576 * (174.42/1.082)^0.136 * (1.082/0.83505)^-0.119 * (1.5524/1.082)^0.091 * (11.2785/1.082)^0.042 * (0.9297/1.082)^0.036
+want = 50.14348112 * 1.082 ** -0.576 * (174.42 / 1.082) ** 0.136 * (1.082 / 0.83505) ** -0.119 * (1.5524 / 1.082) ** 0.091 * (11.2785 / 1.082) ** 0.042 * (0.9297 / 1.082) ** 0.036
+check(len(dx) == 1 and dx[0][0] == 1796947200 and abs(dx[0][1] - want) < 0.01 and 90 < dx[0][1] < 110, "ecb rates -> dollar index; a day missing currencies is skipped %r" % dx)
+check(f.dxy_from_ecb({"USD": 1.0}) is None, "dollar index needs all six currencies")
 if bad:
     print("news delist test FAILED:"); [print("  - " + b) for b in bad]; sys.exit(1)
 print("news delist test passed")

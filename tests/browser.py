@@ -414,6 +414,15 @@ async def main():
                     vx = await pg.inner_text(".card.vix") if await pg.locator(".card.vix").count() else ""
                     if "VIX" not in vx or "20.10" not in vx or "Nervous" not in vx or "fear gauge" not in vx or not await pg.locator(".card.vix svg polyline").count(): problems.append(f"[{scheme}] news: VIX card missing or wrong: {vx[:120]!r}")
                     if scheme == "dark" and vx: await pg.locator(".ntop").screenshot(path=os.path.join(OUT, "vix.png"))
+                    # bonds & dollar card (owner request 17 Dec 2026): yields, gap, dollar index, month's direction, sources
+                    mc = await pg.inner_text(".card.mac") if await pg.locator(".card.mac").count() else ""
+                    for want in ("Bonds & dollar", "US 10-year yield", "US 2-year yield", "10-year minus 2-year", "Dollar index (DXY)", "in a month", "US Treasury", "ECB"):
+                        if want.lower() not in mc.lower(): problems.append(f"[{scheme}] news: bonds & dollar card missing '{want}': {mc[:160]!r}")
+                    if not any(w in mc for w in ("Headwind", "Slight headwind", "Neutral", "Slight tailwind", "Tailwind")): problems.append(f"[{scheme}] news: bonds & dollar card has no headwind/tailwind line")
+                    if await pg.locator(".card.mac svg polyline").count() != 2: problems.append(f"[{scheme}] news: bonds & dollar sparklines missing")
+                    for bad in ("undefined", "NaN", "Infinity"):
+                        if bad in mc: problems.append(f"[{scheme}] news: bonds & dollar card shows '{bad}'")
+                    if mc: await pg.locator(".card.mac").screenshot(path=os.path.join(OUT, f"bonds-{scheme}.png"))
                     ft = await pg.inner_text("#filCard") if await pg.locator("#filCard").count() else ""
                     if "Company earnings filings" not in ft or "SOFI" not in ft or "GOOGL" not in ft or "Quarterly report (10-Q)" not in ft: problems.append(f"[{scheme}] news: company filings card missing")
                     await pg.fill("#filIn", "nvda"); await pg.click("#filAdd button"); await pg.wait_for_timeout(150)

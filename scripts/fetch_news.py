@@ -241,6 +241,122 @@ def vix_summary(rows, src):
             "hist": [[d, v] for d, v in rows[-60:]], "src": src}
 
 
+def _utc_day(y, m, d):
+    return int(dt.datetime(y, m, d, tzinfo=dt.timezone.utc).timestamp())
+
+
+def parse_treasury_csv(text):
+    """US Treasury daily par yield curve CSV (Date,"1 Mo",...,"2 Yr",...,"10 Yr",...; MM/DD/YYYY, newest first)
+    -> [(UTC midnight epoch, 2-year, 10-year)], oldest first. Columns are found by name; rows missing either are skipped."""
+    lines = [l for l in text.splitlines() if l.strip()]
+    if not lines:
+        return []
+    head = [h.strip().strip('"').lower() for h in lines[0].split(",")]
+    try:
+        i2, i10 = head.index("2 yr"), head.index("10 yr")
+    except ValueError:
+        return []
+    out = []
+    for line in lines[1:]:
+        p = [x.strip().strip('"') for x in line.split(",")]
+        try:
+            m, d, y = (int(x) for x in p[0].split("/"))
+            a, b = float(p[i2]), float(p[i10])
+        except (ValueError, IndexError):
+            continue
+        if -5 < a < 30 and -5 < b < 30:
+            out.append((_utc_day(y, m, d), a, b))
+    return sorted(set(out))
+
+
+def parse_fred_csv(text):
+    """FRED fredgraph.csv (observation_date,SERIES; '.' = no value) -> {UTC midnight epoch: value}."""
+    out = {}
+    for line in text.splitlines()[1:]:
+        p = [x.strip() for x in line.split(",")]
+        try:
+            y, m, d = (int(x) for x in p[0].split("-"))
+            out[_utc_day(y, m, d)] = float(p[1])
+        except (ValueError, IndexError):
+            continue
+    return out
+
+
+# ICE US Dollar Index formula: 50.14348112 x EURUSD^-0.576 x USDJPY^0.136 x GBPUSD^-0.119 x USDCAD^0.091
+# x USDSEK^0.042 x USDCHF^0.036 (ICE Futures U.S.). Worked out here from the ECB's daily euro reference rates.
+def dxy_from_ecb(r):
+    """r: units of each currency per 1 euro (ECB). Returns the dollar index, or None if a rate is missing."""
+    try:
+        usd = r["USD"]
+        return round(50.14348112 * usd ** -0.576 * (r["JPY"] / usd) ** 0.136 * (usd / r["GBP"]) ** -0.119
+                     * (r["CAD"] / usd) ** 0.091 * (r["SEK"] / usd) ** 0.042 * (r["CHF"] / usd) ** 0.036, 3)
+    except (KeyError, ZeroDivisionError, TypeError, ValueError):
+        return None
+
+
+def parse_ecb_xml(text):
+    """ECB eurofxref XML (<Cube time="YYYY-MM-DD"><Cube currency="USD" rate="1.08"/>...) -> [(epoch, dollar index)], oldest first."""
+    out = []
+    for chunk in re.split(r"<Cube\s+time=", text)[1:]:
+        day = re.match(r'["\'](\d{4})-(\d\d)-(\d\d)["\']', chunk)
+        if not day:
+            continue
+        rates = {}
+        for cur, rate in re.findall(r'currency=["\']([A-Z]{3})["\']\s+rate=["\']([0-9.]+)["\']', chunk):
+            try:
+                rates[cur] = float(rate)
+            except ValueError:
+                pass
+        v = dxy_from_ecb(rates)
+        if v and 50 < v < 200:
+            out.append((_utc_day(*(int(x) for x in day.groups())), v))
+    return sorted(set(out))
+
+
+def macro_data(now):
+    """Bonds & dollar card (owner request, 17 Dec 2026): US 2-year and 10-year Treasury yields (Treasury, FRED as a fallback),
+    the dollar index worked out from ECB rates, and Bitcoin daily closes (Gate) so the app can measure how they moved together."""
+    out, ok = {}, []
+    year = dt.datetime.fromtimestamp(now, dt.timezone.utc).year
+    rows = []
+    for y in (year, year - 1):
+        try:
+            url = ("https://home.treasury.gov/resource-center/data-chart-center/interest-rates/daily-treasury-rates.csv/"
+                   f"{y}/all?type=daily_treasury_yield_curve&field_tdr_date_value={y}&page&_format=csv")
+            rows = sorted(set(rows + parse_treasury_csv(fetch(url).decode("utf-8", "replace"))))
+        except Exception:
+            pass
+        if len(rows) >= 130:
+            break
+    src = "Treasury"
+    if len(rows) < 30:
+        try:
+            a = parse_fred_csv(fetch("https://fred.stlouisfed.org/graph/fredgraph.csv?id=DGS2").decode("utf-8", "replace"))
+            b = parse_fred_csv(fetch("https://fred.stlouisfed.org/graph/fredgraph.csv?id=DGS10").decode("utf-8", "replace"))
+            rows, src = sorted((d, a[d], b[d]) for d in a if d in b), "FRED"
+        except Exception:
+            rows = []
+    if len(rows) >= 2:
+        out["y"] = {"src": src, "hist": [[d, a, b] for d, a, b in rows[-130:]]}
+    ok.append(("Treasury yields", len(rows) >= 2))
+    try:
+        dx = parse_ecb_xml(fetch("https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist-90d.xml").decode("utf-8", "replace"))
+        if len(dx) >= 2:
+            out["dxy"] = {"src": "ECB", "hist": [[d, v] for d, v in dx[-130:]]}
+    except Exception:
+        pass
+    ok.append(("Dollar index (ECB)", "dxy" in out))
+    try:
+        k = json.loads(fetch("https://api.gateio.ws/api/v4/spot/candlesticks?currency_pair=BTC_USDT&interval=1d&limit=140"))
+        btc = sorted({(int(float(x[0])), round(float(x[2]), 2)) for x in k if isinstance(x, list) and len(x) > 2 and float(x[2]) > 0})
+        if len(btc) >= 2:
+            out["btc"] = [[d, v] for d, v in btc[-140:]]
+    except Exception:
+        pass
+    ok.append(("Bitcoin daily (Gate)", "btc" in out))
+    return (out or None), ok
+
+
 def build():
     now = int(dt.datetime.now(dt.timezone.utc).timestamp())
     items, sources, seen = [], [], set()
@@ -297,6 +413,9 @@ def build():
             continue
     sources.append({"name": "VIX", "ok": vix is not None})
 
+    macro, mok = macro_data(now)
+    sources += [{"name": n_, "ok": v_} for n_, v_ in mok]
+
     cal = []
     try:
         rows = json.loads(fetch("https://nfs.faireconomy.media/ff_calendar_thisweek.json"))
@@ -318,7 +437,7 @@ def build():
     except Exception as e:
         sources.append({"name": "Economic calendar", "ok": False, "err": type(e).__name__})
 
-    return {"v": 1, "updated": now, "items": items, "fng": fng, "vix": vix, "calendar": cal[:30], "sources": sources, "delist": delist}
+    return {"v": 1, "updated": now, "items": items, "fng": fng, "vix": vix, "macro": macro, "calendar": cal[:30], "sources": sources, "delist": delist}
 
 
 if __name__ == "__main__":

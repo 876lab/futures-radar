@@ -580,7 +580,17 @@ const cm=cleanNews({items:[],macro:{y:{src:'Treasury',hist:[[3,4,5],[1,4.1,4.6],
 ok(cm.y.hist.length===2&&cm.y.hist[0][0]===1&&cm.dxy.hist.length===1&&cm.btc.length===1,'macro cleaning: junk rows dropped, sorted by date');
 ok(sgnFix(0.001,2)==='0.00'&&sgnFix(-0.004,2)==='0.00'&&sgnFix(0.15,2)==='+0.15'&&sgnFix(-0.2,1)==='−0.2','macro: signs only on numbers that show as non-zero');
 {const yy=Array.from({length:21},(_,k)=>[k,4,4.5+k*0.0074995]),dd=Array.from({length:21},(_,k)=>[k,100]);ok(macroRead({y:{hist:yy},dxy:{hist:dd},btc:[]}).sy===1,'macro: a change shown as +0.15 counts as rising')}
-ok(cleanNews({items:[]}).macro===null,'macro cleaning: older news files without it still read');}
+ok(cleanNews({items:[]}).macro===null,'macro cleaning: older news files without it still read');
+// 10-year real yield row (nightly run 18 Dec 2026): level, day and 20-day change; not part of the headwind read; cleaning
+{const rh=days.map((d,k)=>[d,1.5+k*0.02]),RR=macroRead({y:{hist:yh},dxy:{hist:dx},real:{src:'Treasury',hist:rh},btc:[]});
+ok(Math.abs(RR.real.v-(1.5+69*0.02))<1e-9&&Math.abs(RR.real.day-0.02)<1e-9&&Math.abs(RR.real.month-0.4)<1e-9,'real yield: level, day and month change');
+ok(RR.press===macroRead({y:{hist:yh},dxy:{hist:dx},btc:[]}).press,'real yield does not change the headwind/tailwind read');
+const hr=macroHTML({y:{src:'Treasury',hist:yh},dxy:{src:'ECB',hist:dx},real:{src:'FRED',hist:rh},btc:[]});
+ok(/US 10-year real yield/.test(hr)&&/2[.]88%/.test(hr)&&/2%[+] is high/.test(hr)&&/via FRED/.test(hr)&&!/NaN|undefined|Infinity/.test(hr),'real yield row on the card');
+ok(/below 0 = cheap money/.test(macroHTML({y:{hist:yh},dxy:{hist:dx},real:{hist:rh.map(h=>[h[0],-0.5])},btc:[]})),'negative real yield explained');
+ok(!/US 10-year real yield/.test(macroHTML({y:{hist:yh},dxy:{hist:dx},btc:[]})),'no real-yield row without data');
+const cr=cleanNews({items:[],macro:{real:{src:'Treasury',hist:[[3,2.1],[1,2.0],['x',1],[2,99],[4,'2']]}}}).macro;
+ok(cr.real.hist.length===2&&cr.real.hist[0][0]===1&&cr.real.hist[1][1]===2.1,'real yield cleaning: junk dropped, sorted')}}
 ok(n>50,'backtest produced too few trades: '+n);
 console.log('engine tests: '+pass+' passed, '+fail+' failed ('+n+' simulated trades in '+(Date.now()-t0)+' ms)');
 if(fail)process.exit(1);

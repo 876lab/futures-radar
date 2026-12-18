@@ -35,6 +35,10 @@ tr = f.parse_treasury_csv('Date,"1 Mo","1.5 Month","2 Mo","3 Mo","4 Mo","6 Mo","
                           '12/14/2026,4.29,4.34,4.39,4.39,4.50,4.58,4.69,4.72,4.70,4.70,4.76,4.86,5.28,5.24\nbad,row\n')
 check(tr == [(1797206400, 4.72, 4.86), (1797292800, 4.67, 4.84)], "treasury csv: 2-year and 10-year by column name, oldest first %r" % tr)
 check(f.parse_treasury_csv("Date,1 Mo\n12/15/2026,4.3\n") == [], "treasury csv without the columns gives nothing")
+rr = f.parse_treasury_real_csv('Date,"5 YR","7 YR","10 YR","20 YR","30 YR"\n12/15/2026,1.62,1.85,2.04,2.38,2.55\n'
+                                '12/14/2026,1.66,1.88,2.07,2.40,2.57\n12/13/2026,N/A,N/A,,,\nbad,row\n')
+check(rr == [(1797206400, 2.07), (1797292800, 2.04)], "treasury real csv: 10-year by name (upper case), oldest first, blanks skipped %r" % rr)
+check(f.parse_treasury_real_csv('Date,"5 YR"\n12/15/2026,1.6\n') == [] and f.parse_treasury_real_csv("") == [], "real csv without a 10-year column gives nothing")
 check(f.parse_fred_csv("observation_date,DGS10\n2026-12-14,4.86\n2026-12-15,.\n") == {1797206400: 4.86}, "fred csv, '.' skipped")
 ecb = ('<gesmes:Envelope><Cube><Cube time="2026-12-11"><Cube currency="USD" rate="1.082"/><Cube currency="JPY" rate="174.42"/>'
        '<Cube currency="GBP" rate="0.83505"/><Cube currency="CAD" rate="1.5524"/><Cube currency="SEK" rate="11.2785"/><Cube currency="CHF" rate="0.9297"/></Cube>'

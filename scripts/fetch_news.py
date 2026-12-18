@@ -269,6 +269,30 @@ def parse_treasury_csv(text):
     return sorted(set(out))
 
 
+def parse_treasury_real_csv(text):
+    """US Treasury daily par REAL yield curve CSV (Date,"5 YR","7 YR","10 YR","20 YR","30 YR"; TIPS yields after inflation)
+    -> [(UTC midnight epoch, 10-year real yield)], oldest first. Column found by name, any case; junk rows skipped."""
+    lines = [l for l in text.splitlines() if l.strip()]
+    if not lines:
+        return []
+    head = [h.strip().strip('"').lower() for h in lines[0].split(",")]
+    try:
+        i10 = head.index("10 yr")
+    except ValueError:
+        return []
+    out = []
+    for line in lines[1:]:
+        p = [x.strip().strip('"') for x in line.split(",")]
+        try:
+            m, d, y = (int(x) for x in p[0].split("/"))
+            v = float(p[i10])
+        except (ValueError, IndexError):
+            continue
+        if -10 < v < 20:
+            out.append((_utc_day(y, m, d), v))
+    return sorted(set(out))
+
+
 def parse_fred_csv(text):
     """FRED fredgraph.csv (observation_date,SERIES; '.' = no value) -> {UTC midnight epoch: value}."""
     out = {}
@@ -339,6 +363,27 @@ def macro_data(now):
     if len(rows) >= 2:
         out["y"] = {"src": src, "hist": [[d, a, b] for d, a, b in rows[-130:]]}
     ok.append(("Treasury yields", len(rows) >= 2))
+    # 10-year real yield (TIPS, after inflation; nightly run 18 Dec 2026): Treasury par real yield curve, FRED DFII10 as a fallback
+    real = []
+    for y in (year, year - 1):
+        try:
+            url = ("https://home.treasury.gov/resource-center/data-chart-center/interest-rates/daily-treasury-rates.csv/"
+                   f"{y}/all?type=daily_treasury_real_yield_curve&field_tdr_date_value={y}&page&_format=csv")
+            real = sorted(set(real + parse_treasury_real_csv(fetch(url).decode("utf-8", "replace"))))
+        except Exception:
+            pass
+        if len(real) >= 130:
+            break
+    rsrc = "Treasury"
+    if len(real) < 30:
+        try:
+            a = parse_fred_csv(fetch("https://fred.stlouisfed.org/graph/fredgraph.csv?id=DFII10").decode("utf-8", "replace"))
+            real, rsrc = sorted((d, v) for d, v in a.items() if -10 < v < 20), "FRED"
+        except Exception:
+            real = []
+    if len(real) >= 2:
+        out["real"] = {"src": rsrc, "hist": [[d, v] for d, v in real[-130:]]}
+    ok.append(("Real yield (TIPS)", len(real) >= 2))
     try:
         dx = parse_ecb_xml(fetch("https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist-90d.xml").decode("utf-8", "replace"))
         if len(dx) >= 2:

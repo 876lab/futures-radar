@@ -111,6 +111,7 @@ def news_json():
             # hostile bonds & dollar data: script text, strings, huge and missing values, a flat series
             "macro": {"y": {"src": bad_name(5), "hist": [[NOWS - i * 86400, bad_name(i) if i % 5 == 0 else 4.0, 1e308 if i % 7 == 0 else 4.5] for i in range(200)]},
                       "dxy": {"src": bad_name(6), "hist": [[NOWS - i * 86400, 100.0] for i in range(200)] + [["x", "y"], None, 7]},
+                      "real": {"src": bad_name(7), "hist": [[NOWS - i * 86400, bad_name(i) if i % 4 == 0 else (-1e308 if i % 9 == 0 else 2.0)] for i in range(200)] + [None, "x", [1]]},
                       "btc": [[NOWS - i * 86400, -1 if i % 3 == 0 else 50000.0] for i in range(300)]}}
 
 async def setup(pg, data):

@@ -590,7 +590,16 @@ ok(/US 10-year real yield/.test(hr)&&/2[.]88%/.test(hr)&&/2%[+] is high/.test(hr
 ok(/below 0 = cheap money/.test(macroHTML({y:{hist:yh},dxy:{hist:dx},real:{hist:rh.map(h=>[h[0],-0.5])},btc:[]})),'negative real yield explained');
 ok(!/US 10-year real yield/.test(macroHTML({y:{hist:yh},dxy:{hist:dx},btc:[]})),'no real-yield row without data');
 const cr=cleanNews({items:[],macro:{real:{src:'Treasury',hist:[[3,2.1],[1,2.0],['x',1],[2,99],[4,'2']]}}}).macro;
-ok(cr.real.hist.length===2&&cr.real.hist[0][0]===1&&cr.real.hist[1][1]===2.1,'real yield cleaning: junk dropped, sorted')}}
+ok(cr.real.hist.length===2&&cr.real.hist[0][0]===1&&cr.real.hist[1][1]===2.1,'real yield cleaning: junk dropped, sorted');
+// breakeven inflation and the real yield's link with Bitcoin (nightly run 25 Dec 2026)
+ok(Math.abs(RR.bei.v-((4.5+69*0.01)-(1.5+69*0.02)))<1e-9&&Math.abs(RR.bei.month-(-0.2))<1e-9&&RR.bei.d===days[69],'breakeven: 10-year minus real yield, month change');
+{const rg=rh.filter((h,k)=>k!==69&&k%7!==3),Bg=macroRead({y:{hist:yh},real:{hist:rg},btc:[]}).bei;ok(Bg.d===days[68]&&Math.abs(Bg.v-((4.5+68*0.01)-(1.5+68*0.02)))<1e-9,'breakeven: only days both series have')}
+ok(!macroRead({y:{hist:yh},dxy:{hist:dx},btc:[]}).bei&&!macroRead({real:{hist:rh},btc:[]}).bei,'breakeven: needs both yields');
+ok(/Inflation the market expects/.test(hr)&&/2[.]31%/.test(hr)&&/Fed aims for 2%/.test(hr),'breakeven row on the card');
+let rv=1.5;const rr=days.map((d,k)=>{if(k)rv+=k%2?0.05:-0.04;return [d,rv]});const RC=macroRead({y:{hist:yh},dxy:{hist:dx},real:{hist:rr},btc:bt});
+ok(RC.corrR&&RC.corrR.n===60&&RC.corrR.r<-0.99,'real yield link: Bitcoin falling on real-yield-up days gives a strong negative link');
+ok(!macroRead({y:{hist:yh},dxy:{hist:dx},real:{hist:rr},btc:[]}).corrR,'real yield link: none without Bitcoin data');
+const hc=macroHTML({y:{hist:yh},dxy:{hist:dx},real:{hist:rr},btc:bt});ok(/fall on days the real yield rose/.test(hc)&&/Last 60 trading days/.test(hc)&&!/NaN|undefined|Infinity/.test(hc),'real yield link on the card')}}
 ok(n>50,'backtest produced too few trades: '+n);
 console.log('engine tests: '+pass+' passed, '+fail+' failed ('+n+' simulated trades in '+(Date.now()-t0)+' ms)');
 if(fail)process.exit(1);

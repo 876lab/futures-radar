@@ -416,7 +416,7 @@ async def main():
                     if scheme == "dark" and vx: await pg.locator(".ntop").screenshot(path=os.path.join(OUT, "vix.png"))
                     # bonds & dollar card (owner request 17 Dec 2026): yields, gap, dollar index, month's direction, sources
                     mc = await pg.inner_text(".card.mac") if await pg.locator(".card.mac").count() else ""
-                    for want in ("Bonds & dollar", "US 10-year yield", "US 2-year yield", "10-year minus 2-year", "Dollar index (DXY)", "in a month", "US Treasury", "ECB", "US 10-year real yield", "after inflation", "TIPS"):
+                    for want in ("Bonds & dollar", "US 10-year yield", "US 2-year yield", "10-year minus 2-year", "Dollar index (DXY)", "in a month", "US Treasury", "ECB", "US 10-year real yield", "after inflation", "TIPS", "Inflation the market expects"):
                         if want.lower() not in mc.lower(): problems.append(f"[{scheme}] news: bonds & dollar card missing '{want}': {mc[:160]!r}")
                     if not any(w in mc for w in ("Headwind", "Slight headwind", "Neutral", "Slight tailwind", "Tailwind")): problems.append(f"[{scheme}] news: bonds & dollar card has no headwind/tailwind line")
                     if await pg.locator(".card.mac svg polyline").count() != 2: problems.append(f"[{scheme}] news: bonds & dollar sparklines missing")

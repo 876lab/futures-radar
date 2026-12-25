@@ -2,6 +2,15 @@
 
 Newest first. Plain-language summaries also go into `changes.json`, which the app shows under **What's new**.
 
+## 2026-12-25 (nightly run): Inflation the market expects, and the real yield's link with Bitcoin
+- **New row on the Bonds & dollar card (News page): "Inflation the market expects"**: the 10-year yield minus the 10-year real yield (the "10-year breakeven inflation rate", computed the same way as FRED's T10YIE from DGS10 and DFII10), with its change over the last 20 trading days and a note that the Fed aims for 2%. Worked out only on days both yields have a value. Needs no new data: it uses the yields the news job already fetches.
+- **The card's "Last 60 trading days" line now includes the real yield**: how closely Bitcoin's daily moves followed the real yield's daily changes (same 60-day correlation and wording as the 10-year yield and the dollar).
+- Help sheet, "Bonds & dollar": one sentence on what breakeven inflation is.
+- Information only: not part of the headwind/tailwind read; no setup, entry, stop or target changed. Bonds & dollar follow-up (f) in ROADMAP.
+- `macroRead` adds `bei` (`{d, v, month}`) and `corrR` (`{r, n}`). Tests: 7 engine tests (breakeven level and month change, only matching days, needs both yields, the row on the card, a strong negative link found, no link without Bitcoin data, the link in words on the card); the browser test looks for the new row in both themes.
+- Test note: the stress test once reported "market list never rendered" (20 s) during the full run; it passed on the old code and on every rerun of the new code (two stress-only runs, two full runs): a timing flake under load, not this change.
+- Sources: FRED, 10-Year Breakeven Inflation Rate (T10YIE), "derived from 10-Year Treasury Constant Maturity Securities (DGS10) and 10-Year Treasury Inflation-Indexed Constant Maturity Securities (DFII10)", read as the market's expected average inflation over the next 10 years (https://fred.stlouisfed.org/graph/?g=U3nl); CoinDesk via FXStreet, 12 Jul 2022 (Bitcoin's correlation with the 10-year real yield near −0.95; https://www.fxstreet.com/cryptocurrencies/news/bitcoins-inverse-correlation-with-inflation-adjusted-bond-yield-hits-record-high-202207120847). No new data endpoint.
+
 ## 2026-12-18 (nightly run): 10-year real yield on the Bonds & dollar card
 - **New row on the Bonds & dollar card (News page): "US 10-year real yield"** — the 10-year Treasury yield after expected inflation, from inflation-protected bonds (TIPS), with the day's and the month's change. Plain note when it is 2% or more ("high for the last 15 years") or below 0 ("cheap money, as in 2020–21"). The card's explainer and the help sheet say what a real yield is and why it is the closest of these to how tight money is (in 2022 Bitcoin moved almost exactly against it).
 - Information only: it is **not** part of the headwind/tailwind read (that still uses the 10-year yield and the dollar) and no setup, entry, stop or target changed. Bonds & dollar follow-up (b) in ROADMAP.

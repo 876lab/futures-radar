@@ -369,6 +369,10 @@ async def main():
             pg = await b.new_page(viewport={"width": 390, "height": 800}, device_scale_factor=1, color_scheme=scheme)
             pg.on("pageerror", lambda e: problems.append(f"[{scheme}] JS error: {e}"))
             fx = json.load(open(FIX)); fx["updated"] = int(time.time()) - 300
+            # sample bond/dollar data moved so its last day is yesterday (the Setups line hides data over 10 days old)
+            sh = (int(time.time()) // 86400 - 1) * 86400 - fx["macro"]["y"]["hist"][-1][0]
+            for k in ("y", "dxy", "real"): fx["macro"][k]["hist"] = [[h[0] + sh] + h[1:] for h in fx["macro"][k]["hist"]]
+            fx["macro"]["btc"] = [[h[0] + sh, h[1]] for h in fx["macro"]["btc"]]
             fx["calendar"] = [{"t": "CPI m/m", "c": "USD", "d": int(time.time()) + 900, "i": "High", "f": "0.3%", "p": "0.4%"}]   # big news in 15 min
             fx["delist"] = [{"t": "Binance will delist TAO and FOO on October 30", "u": "https://example.com/delist-tao", "s": "CoinDesk", "d": int(time.time()) - 3600, "x": ["TAO", "FOO"], "e": ["Binance"], "at": None}]
             await pg.route("**/news-data/news.json*", lambda r: r.fulfill(body=json.dumps(fx), headers={"access-control-allow-origin": "*", "content-type": "application/json"}))
@@ -448,6 +452,7 @@ async def main():
                         if "Days below" not in await pg.inner_text("#btmCard"): problems.append(f"[{scheme}] bottom conditions: past stretches table missing")
                     await pg.locator("#btmCard").screenshot(path=os.path.join(OUT, f"bottom-{scheme}.png"))
                 if nav == "setups" and ("Crypto cycle:" not in txt or "days to the next" not in txt): problems.append(f"[{scheme}] setups: crypto cycle line (with the halving clock) missing")
+                if nav == "setups" and ("Bonds & dollar:" not in txt or "in a month the 10-year yield" not in txt): problems.append(f"[{scheme}] setups: Bonds & dollar line missing")
                 if nav == "setups" and "Big US news" not in txt: problems.append(f"[{scheme}] setups: big-news warning missing")
                 if nav == "setups" and ("Long setups" not in txt or "Short setups" not in txt): problems.append(f"[{scheme}] setups: 'Long setups'/'Short setups' headings missing")
                 for old in ("Enter long", "Enter short", "Avoid for now", "Long entries", "Confidence", "confidence"):

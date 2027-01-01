@@ -581,6 +581,13 @@ ok(cm.y.hist.length===2&&cm.y.hist[0][0]===1&&cm.dxy.hist.length===1&&cm.btc.len
 ok(sgnFix(0.001,2)==='0.00'&&sgnFix(-0.004,2)==='0.00'&&sgnFix(0.15,2)==='+0.15'&&sgnFix(-0.2,1)==='−0.2','macro: signs only on numbers that show as non-zero');
 {const yy=Array.from({length:21},(_,k)=>[k,4,4.5+k*0.0074995]),dd=Array.from({length:21},(_,k)=>[k,100]);ok(macroRead({y:{hist:yy},dxy:{hist:dd},btc:[]}).sy===1,'macro: a change shown as +0.15 counts as rising')}
 ok(cleanNews({items:[]}).macro===null,'macro cleaning: older news files without it still read');
+// quiet Bonds & dollar line on Setups (follow-up (c), 1 Jan 2027)
+{const fresh=(days[69]+D)*1000,L=macroLineHTML({y:{hist:yh},dxy:{hist:dh},btc:[]},fresh);
+ok(/Bonds &amp; dollar: Headwind for crypto/.test(L)&&/10-year yield [+]0[.]20/.test(L)&&/dollar [+]1[.]9%/.test(L)&&/data-go="news"/.test(L)&&!/NaN|undefined|Infinity/.test(L),'setups line: headwind with the month changes, opens News');
+ok(/Tailwind for crypto/.test(macroLineHTML({y:{hist:yh.map(h=>[h[0],h[1],9-h[2]])},dxy:{hist:dh.map(h=>[h[0],300-h[1]])},btc:[]},fresh)),'setups line: tailwind');
+ok(macroLineHTML({y:{hist:yh},dxy:{hist:dh},btc:[]},(days[69]+11*D)*1000)==='','setups line: hidden when the data is over 10 days old');
+ok(macroLineHTML({y:{hist:yh},dxy:{hist:dh.slice(0,60)},btc:[]},fresh)==='','setups line: hidden when the dollar is stale even if yields are fresh');
+ok(macroLineHTML({y:{hist:yh},dxy:null,btc:[]},fresh)===''&&macroLineHTML(null,fresh)==='','setups line: hidden without both series');}
 // 10-year real yield row (nightly run 18 Dec 2026): level, day and 20-day change; not part of the headwind read; cleaning
 {const rh=days.map((d,k)=>[d,1.5+k*0.02]),RR=macroRead({y:{hist:yh},dxy:{hist:dx},real:{src:'Treasury',hist:rh},btc:[]});
 ok(Math.abs(RR.real.v-(1.5+69*0.02))<1e-9&&Math.abs(RR.real.day-0.02)<1e-9&&Math.abs(RR.real.month-0.4)<1e-9,'real yield: level, day and month change');

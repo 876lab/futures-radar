@@ -2,6 +2,14 @@
 
 Newest first. Plain-language summaries also go into `changes.json`, which the app shows under **What's new**.
 
+## 2027-01-01 (nightly run): Bonds & dollar line on Setups
+- **New quiet line on the Setups page, under the crypto cycle line: "Bonds & dollar: <read>"**, the same month's headwind/tailwind read as the News card (10-year yield and dollar over the last 20 trading days, same thresholds and colours), plus the month's changes ("in a month the 10-year yield +0.15, the dollar +0.8%"). Tapping it opens the News page. Bonds & dollar follow-up (c) in ROADMAP (the line only; adding it to the market light still needs backtest evidence).
+- Hidden when either the yields or the dollar are more than 10 days old (`MAC_STALE`), so a stalled news job can't show an old read as current; also hidden when either series is missing.
+- Help sheet, "Bonds & dollar": one sentence about the line.
+- New pure `macroLineHTML(m, now)` reusing `macroRead`/`MAC_PRESS`/`sgnFix`. Tests: 5 engine tests (headwind with changes and link to News, tailwind, stale data hidden, a stale dollar hides it even with fresh yields, missing series); the browser test moves the sample bond data to yesterday and checks the line in both themes.
+- Information only: no setup, entry, stop or target changed; no new data source.
+- Sources: no new endpoint or research claim; the read, thresholds and background are those documented in the 17 Dec 2026 entry (IMF WP/23/163, https://www.imf.org/en/publications/wp/issues/2023/08/04/the-crypto-cycle-and-us-monetary-policy-534834; S&P Global, "Are Crypto Markets Correlated with Macroeconomic Factors?", May 2023). The 10-day freshness limit follows the roadmap's note that US holidays skip days (Treasury publishes on business days only; ECB reference rates on TARGET working days).
+
 ## 2026-12-25 (nightly run): Inflation the market expects, and the real yield's link with Bitcoin
 - **New row on the Bonds & dollar card (News page): "Inflation the market expects"**: the 10-year yield minus the 10-year real yield (the "10-year breakeven inflation rate", computed the same way as FRED's T10YIE from DGS10 and DFII10), with its change over the last 20 trading days and a note that the Fed aims for 2%. Worked out only on days both yields have a value. Needs no new data: it uses the yields the news job already fetches.
 - **The card's "Last 60 trading days" line now includes the real yield**: how closely Bitcoin's daily moves followed the real yield's daily changes (same 60-day correlation and wording as the 10-year yield and the dollar).

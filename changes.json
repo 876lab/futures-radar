@@ -1,4 +1,9 @@
 [
+  {"date": "2027-01-01", "title": "Bonds & dollar line on Setups", "items": [
+    "The Setups page now has a short Bonds & dollar line under the crypto cycle line: this month's headwind or tailwind read, with how much the 10-year yield and the dollar moved.",
+    "Tap it to open the full Bonds & dollar card on the News page. It hides itself if the bond or dollar data is more than 10 days old.",
+    "Background only: every chart reading, entry, stop and target is unchanged."
+  ]},
   {"date": "2026-12-25", "title": "Inflation the market expects", "items": [
     "New row on the News page's Bonds & dollar card: inflation the market expects, the yearly inflation bond buyers are pricing in for the next 10 years (the 10-year yield minus the real yield). The Fed aims for 2%.",
     "The \"Last 60 trading days\" line now also says how closely Bitcoin moved with the real yield, since that link was very strong in 2022 but comes and goes.",
